@@ -12,7 +12,7 @@ import time
 from dataclasses import asdict
 from pathlib import Path
 
-from walk.agents import Purse, gemini, walk
+from walk.agents import Purse, shopper, walk
 from walk.browser import open_shop
 
 RUNS = Path("runs")
@@ -24,7 +24,7 @@ async def visit_once(number: int, model: str, purse: Purse) -> list[dict]:
     async with open_shop(Path("shop"), RUNS / f"first-{model}" / str(number)) as visit:
         for name, task, member in TASKS:
             start = time.monotonic()
-            done = await walk(visit, task, gemini(model, purse))
+            done = await walk(visit, task, shopper(model, purse))
             rows.append({"visit": number, "task": name, "ended": done.ended, "clicks": done.clicks,
                          "right": done.ended == "done" and await visit.stored("member") == member,
                          "count_right": visit.clicks == int(await visit.stored("clicks") or 0),
@@ -34,7 +34,7 @@ async def visit_once(number: int, model: str, purse: Purse) -> list[dict]:
 
 
 async def main(model: str, times: int = 5) -> None:
-    purse = Purse(RUNS / "spent.json", limit=1.00)
+    purse = Purse(RUNS / "spent.json", limit=3.00)
     before = purse.spent
     found = await asyncio.gather(*(visit_once(n + 1, model, purse) for n in range(times)), return_exceptions=True)
     rows = [row for one in found if isinstance(one, list) for row in one]

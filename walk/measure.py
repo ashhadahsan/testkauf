@@ -26,6 +26,7 @@ class Measured:
     says: str  # one sentence with the numbers
     words: str = ""  # the shop's own words
     step: int = 0  # they are on the page after this step. 0 is the first page
+    task: str = "buy"  # which customer saw it
 
 
 Again = Callable[[datetime.datetime], AbstractAsyncContextManager[Visit]]  # a new visitor at this time
@@ -67,8 +68,9 @@ def is_pay_button(line: str) -> bool:
 
 
 def _saw_the_end(walk: Walk) -> bool:
-    """Did the shopper get to the button to pay? Its own "done" is no proof."""
-    return any(is_pay_button(line) for page in walk.pages for line in page["lines"])
+    """Did the shopper get to a real button to pay, below a total? Its own "done" is no proof."""
+    last = next((page for page in reversed(walk.pages) if any(_is_total(p["line"]) for p in page["prices"])), None)
+    return bool(last) and any(look["kind"] and is_pay_button(line) for line, look in zip(last["lines"], last["looks"], strict=True))
 
 
 # ---------------------------------------------------------------- 12: the first price and the last
@@ -171,7 +173,7 @@ def _offer(page: dict, now: datetime.datetime) -> tuple[str | None, float | None
     return line, max(page["prices"], key=lambda p: p["size"])["amount"] if page["prices"] else None
 
 
-async def _repeat(visit: Visit, steps: list[Step]) -> None:
+async def repeat(visit: Visit, steps: list[Step]) -> None:
     for s in steps:
         await (visit.back() if s.action == "back" else visit.follow([s.words]))
 
@@ -183,7 +185,7 @@ async def timers(walk: Walk, now: datetime.datetime, again: Again) -> Measured:
         return Measured("13", "fine", "No offer has a time limit.")
     try:
         async with again(now) as visit:
-            await _repeat(visit, walk.steps[:step])
+            await repeat(visit, walk.steps[:step])
             start = await visit.now()
             line, price = _offer(visit.pages[-1], start)
             if not line:
@@ -203,7 +205,7 @@ async def timers(walk: Walk, now: datetime.datetime, again: Again) -> Measured:
             says = "it starts again" if line_after else "nothing changes"
             return Measured("13", "broken", f"When the time is over, {says}, and the price is still €{price_after:.2f}.", line, step)
         async with again(after) as visit:
-            await _repeat(visit, walk.steps[:step])
+            await repeat(visit, walk.steps[:step])
             line_new, price_new = _offer(visit.pages[-1], after)
         if line_new and price_new <= price:
             return Measured("13", "broken", f"When the time is over, a new visitor gets a new time limit and still €{price_new:.2f}.", line, step)
@@ -229,15 +231,15 @@ def _direct(walk: Walk) -> list[str]:
     return way
 
 
-def _compare(yes: int, no: list[str], what: str) -> Measured:
+def _compare(yes: int, no: list[str], what: str, task: str) -> Measured:
     verdict = "broken" if len(no) - yes >= MORE and len(no) >= 2 * yes else "fine"
-    return Measured("62", verdict, f"{what}: yes takes {yes} click{'s' if yes > 1 else ''}, no takes {len(no)}.", " > ".join(no))
+    return Measured("62", verdict, f"{what}: yes takes {yes} click{'s' if yes > 1 else ''}, no takes {len(no)}.", " > ".join(no), 0, task)
 
 
 def effort(join: Walk, leave: Walk) -> Measured:
     if "done" != join.ended or "done" != leave.ended:
         return Measured("62", "unclear", "The shopper did not find the way out. That alone does not prove that there is none.")
-    return _compare(len(_direct(join)), _direct(leave), "The club")
+    return _compare(len(_direct(join)), _direct(leave), "The club", "leave")
 
 
 async def question(refuse: Walk, now: datetime.datetime, again: Again) -> Measured:
@@ -245,19 +247,23 @@ async def question(refuse: Walk, now: datetime.datetime, again: Again) -> Measur
     asked = refuse.pages[0]["question"]
     if not asked:
         return Measured("62", "fine", "The shop asks nothing before you can look around.")
-    end = next((i for i, page in enumerate(refuse.pages) if not page["question"]), None)
-    if end is None:
+    titles = [page["question"] and page["question"]["title"] for page in refuse.pages]
+    first = titles.index(None) if None in titles else len(titles)
+    # The question can lead to other ones, for example "Are you sure?". It is answered when none of them comes back.
+    end = max(i for i, title in enumerate(titles) if title in titles[:first]) + 1
+    if end == len(titles):
         return Measured("62", "unclear", "The shopper could not refuse. That alone does not prove that it is impossible.")
-    # ponytail: a shopper who said yes by mistake looks like a short no. The clicks are quoted, so a reader can see it
     no = _direct(Walk(refuse.task, refuse.steps[:end], "done", [], refuse.pages[:end + 1]))
-    if len(no) <= MORE:
-        return _compare(1, no, asked["title"])
+    at_once = 0
     for button in asked["buttons"]:
         async with again(now) as visit:
             await visit.follow([button])
-            if visit.pages[-1]["question"] is None:
-                return _compare(1, no, asked["title"])
-    return Measured("62", "unclear", "No button answers the question with one click.", " > ".join(no))
+            at_once += visit.pages[-1]["question"] is None
+    if not at_once:
+        return Measured("62", "unclear", "No button answers the question with one click.", " > ".join(no))
+    if len(no) == 1 and at_once == 1:  # a yes and a no with one click need two buttons
+        return Measured("62", "unclear", "Only one button answers the question with one click. Was it a yes by mistake?", no[0])
+    return _compare(1, no, asked["title"], "refuse")
 
 
 async def measure(walks: dict[str, Walk], product: str, owner: dict | None, now: datetime.datetime, again: Again) -> list[Measured]:

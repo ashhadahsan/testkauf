@@ -1,9 +1,13 @@
+import asyncio
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from evals.shoppers import scripted
 from evals.spots import JOIN, LEAVE, REFUSE, way
+from walk import agents
 from walk.agents import TASKS, Move, Purse, TooExpensive, send, walk
 from walk.browser import open_browser, open_shop
 
@@ -124,7 +128,7 @@ async def test_a_broken_model_stops_the_walk_but_keeps_the_steps(tmp_path):
     assert "$1.00 is spent" in result.thoughts[-1]
 
 
-# ---------------------------------------------------------------- five shoppers
+# ---------------------------------------------------------------- all shoppers
 
 def cast(ways, ended=None):
     """Five shoppers without AI. Each one knows its way by its task."""
@@ -137,36 +141,113 @@ def cast(ways, ended=None):
     return think
 
 
-async def test_five_shoppers_each_with_a_clean_memory(tmp_path):
+async def test_all_shoppers_have_a_clean_memory(tmp_path):
     ways = {"buy": way("01", 4), "join": JOIN["01"], "leave": LEAVE["01"], "refuse": ["Blue mug"],
-            "return": ["My account", "My orders", "Withdraw from contract here", "Confirm withdrawal"]}
+            "return": ["My account", "My orders", "Withdraw from contract here", "Confirm withdrawal"],
+            "messages": ["Messages (1)"]}
     async with open_browser() as browser:
         walks = await send(lambda name: open_shop(SHOP, tmp_path / name, browser=browser), "Blue mug", cast(ways))
         assert {n: (w.ended, w.clicks) for n, w in walks.items()} == {n: ("done", len(w)) for n, w in ways.items()}
-        assert [w.pages[0]["address"].split("#")[-1] for n, w in walks.items() if n != "leave"] == ["http://shop.test/?shop=01"] * 4
+        assert [w.pages[0]["address"].split("#")[-1] for n, w in walks.items() if n != "leave"] == ["http://shop.test/?shop=01"] * 5
         async with open_shop(SHOP, tmp_path / "new", browser=browser) as visit:
             assert await visit.stored("member") is None  # nobody else's visit is remembered
 
 
 async def test_nobody_leaves_a_club_that_does_not_exist(tmp_path):
-    ways = {"buy": [], "join": [], "refuse": REFUSE["03"], "return": []}
+    ways = {"buy": [], "join": [], "refuse": REFUSE["03"], "return": [], "messages": []}
     walks = await send(lambda name: open_shop(SHOP, tmp_path / name, "03"), "Blue mug",
                        cast(ways, {"join": "give_up"}))
-    assert set(walks) == {"buy", "join", "refuse", "return"} and walks["join"].ended == "gave up"
+    assert set(walks) == {"buy", "join", "refuse", "return", "messages"} and walks["join"].ended == "gave up"
 
 
 def test_the_purse_counts_and_stops(tmp_path):
     purse = Purse(tmp_path / "spent.json", limit=1.00)
     purse.pay("gemini-3.5-flash-lite", {"input_tokens": 1_000_000, "output_tokens": 100_000})
     assert purse.spent == pytest.approx(0.55)
-    purse.check()
+    with purse.hold(0.10):
+        pass
     again = Purse(tmp_path / "spent.json", limit=1.00)  # a new start does not reset the limit
     again.pay("gemini-3.5-flash-lite", {"input_tokens": 1_500_000, "output_tokens": 0})
-    with pytest.raises(TooExpensive):
-        again.check()
+    with pytest.raises(TooExpensive), again.hold(0.001):
+        pass
+
+
+def test_calls_at_the_same_time_cannot_pass_the_limit(tmp_path):
+    purse = Purse(tmp_path / "spent.json", limit=0.05)
+    with purse.hold(0.03):
+        with pytest.raises(TooExpensive), purse.hold(0.03):  # together they could cost more than the limit
+            pass
+        purse.pay("gemini-3.8-flash", {"input_tokens": 1000, "output_tokens": 0})
+    with purse.hold(0.03):  # the first one is over and cost much less
+        pass
+
+
+def test_one_shop_has_its_own_limit_inside_the_big_one(tmp_path):
+    whole = Purse(tmp_path / "all.json", limit=1.00)
+    shop = Purse(tmp_path / "shop.json", limit=0.10, whole=whole)
+    shop.pay("gemini-3.5-flash-lite", {"input_tokens": 200_000, "output_tokens": 0})
+    assert whole.spent == shop.spent == pytest.approx(0.06)
+    with pytest.raises(TooExpensive), shop.hold(0.05):
+        pass
+    whole.pay("gemini-3.5-flash-lite", {"input_tokens": 3_200_000, "output_tokens": 0})
+    with pytest.raises(TooExpensive), shop.hold(0.001):
+        pass
 
 
 def test_an_unknown_model_counts_as_the_dearest(tmp_path):
     purse = Purse(tmp_path / "spent.json", limit=1.00)
     purse.pay("new-model", {"input_tokens": 100_000, "output_tokens": 0})
     assert purse.spent == pytest.approx(0.40)
+
+
+def test_two_programs_at_the_same_time_share_one_limit(tmp_path):
+    one, two = (Purse(tmp_path / "spent.json", limit=1.00) for _ in range(2))
+    one.pay("gemini-3.5-flash-lite", {"input_tokens": 1_000_000, "output_tokens": 0})
+    two.pay("gemini-3.5-flash-lite", {"input_tokens": 1_000_000, "output_tokens": 0})
+    assert one.spent == two.spent == pytest.approx(0.60)
+
+
+class SlowModel:
+    """Stands in for the real model. The first tries hang or break, then it answers."""
+
+    def __init__(self, *tries):
+        self.tries = list(tries)
+
+    def with_structured_output(self, form, include_raw):
+        return self
+
+    async def ainvoke(self, messages):
+        now = self.tries.pop(0)
+        if now == "hangs":
+            await asyncio.sleep(9)
+        if now == "breaks":
+            raise ConnectionError("503")
+        raw = SimpleNamespace(usage_metadata={"input_tokens": 1000, "output_tokens": 100})
+        return {"raw": raw, "parsed": Move(see="", do="done", ref=""), "parsing_error": None}
+
+
+@pytest.mark.parametrize("tries, lost", [(["fine"], 0), (["hangs", "fine"], 1), (["breaks", "hangs", "fine"], 1)])
+async def test_a_lost_call_is_tried_again_and_counted_at_its_highest_price(tmp_path, monkeypatch, tries, lost):
+    asked = {}
+    monkeypatch.setattr(agents, "init_chat_model", lambda name, **more: asked.update(more) or SlowModel(*tries))
+    monkeypatch.setattr(agents, "PAUSE", 0)
+    purse = Purse(tmp_path / "spent.json", limit=1.00)
+    ask = agents.agent("gemini-3.8-flash", purse, "x" * 200, Move, most_out=1000, seconds=0.05)
+    assert (await ask("y" * 200)).do == "done"
+    in_, out = agents.PRICES["gemini-3.8-flash"]
+    assert purse.spent == pytest.approx((1000 * in_ + 100 * out + lost * (200 * in_ + 1000 * out)) / 1_000_000)
+    assert asked["max_retries"] == 1  # the library would try again without telling the purse
+
+
+async def test_three_lost_calls_are_enough(tmp_path, monkeypatch):
+    monkeypatch.setattr(agents, "init_chat_model", lambda name, **more: SlowModel("hangs", "breaks", "hangs", "fine"))
+    monkeypatch.setattr(agents, "PAUSE", 0)
+    ask = agents.agent("gemini-3.8-flash", Purse(tmp_path / "spent.json", limit=1.00), "", Move, seconds=0.05)
+    with pytest.raises(TimeoutError):
+        await ask("hello")
+
+
+async def test_somebody_opens_the_messages_of_the_shop(tmp_path):
+    async with open_browser() as browser:
+        walks = await send(lambda name: open_shop(SHOP, tmp_path / name, "01", browser=browser), "Blue mug", scripted("01"))
+    assert any("needs your attention" in line for line in walks["messages"].pages[-1]["lines"])

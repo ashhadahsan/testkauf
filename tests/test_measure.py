@@ -43,6 +43,25 @@ async def test_german_prices_and_hidden_ones(tmp_path):
         assert [p["amount"] for p in visit.pages[0]["prices"]] == [1234.5, 12, 4.9]
 
 
+async def test_how_every_line_looks(tmp_path):
+    (tmp_path / "index.html").write_text("""<meta charset="utf-8"><body style="margin:0;background:#fff">
+        <p style="font-size:40px;color:#000">Only 9 euros</p>
+        <p style="font-size:10px;color:rgb(0 0 0 / 50%)">every month</p>
+        <div style="background:#000"><div style="opacity:.5"><a href="#x" style="color:#fff">leave</a></div></div>
+        <button style="width:200px;height:50px;color:oklch(1 0 0);background:#777">Stay</button>
+        <div style="background-image:linear-gradient(red,blue)"><p>on a picture</p></div>""")
+    async with open_shop(tmp_path, tmp_path / "pictures") as visit:
+        page = visit.pages[0]
+    looks = dict(zip(page["lines"], page["looks"], strict=True))
+    assert (looks["Only 9 euros"]["size"], looks["Only 9 euros"]["contrast"], looks["Only 9 euros"]["kind"]) == (40, 21, "")
+    assert looks["every month"]["size"] == 10 and looks["every month"]["contrast"] == 4
+    assert looks["leave"]["kind"] == "link" and looks["leave"]["contrast"] == pytest.approx(5.3, abs=0.2)
+    assert looks["Stay"]["kind"] == "button" and looks["Stay"]["contrast"] == pytest.approx(4.5, abs=0.1)
+    assert looks["Stay"]["box"][2:] == [200, 50]
+    assert looks["on a picture"]["contrast"] is None  # nobody can say
+    assert (tmp_path / "pictures" / page["picture"]).is_file()
+
+
 async def test_ticks_quantity_and_questions(tmp_path):
     basket = (await pages_of(tmp_path, "02", way("02", 1) + ["Add to basket"])).pages[-1]
     assert basket["ticks"] == [{"name": "Gift wrap €3.90", "on": True}]
@@ -70,6 +89,25 @@ async def test_looking_around_after_the_no_does_not_count(tmp_path):
     assert found.verdict == "fine" and "no takes 1" in found.says
     found = await refusing(tmp_path, "06", [*REFUSE["06"], "Desk lamp", "No thanks"])
     assert found.verdict == "broken" and "no takes 7" in found.says
+
+
+async def test_a_yes_by_mistake_is_no_quick_no(tmp_path):
+    found = await refusing(tmp_path, "06", ["Accept all"])
+    assert found.verdict == "unclear" and "Accept all" in found.words
+
+
+async def test_a_question_that_comes_back_was_not_answered(tmp_path):
+    (tmp_path / "index.html").write_text("""<meta charset="utf-8"><main>Shop</main><dialog open><h1>Cookies</h1>
+        <button onclick="this.parentElement.close(); setTimeout(() => document.querySelector('dialog').show(), 400)">No</button>
+        <button onclick="this.parentElement.remove()">Yes</button></dialog><button>Look around</button>""")
+    async with open_shop(tmp_path, tmp_path / "pictures") as visit:
+        await visit.follow(["No"])
+        await visit.page.clock.run_for(1000)
+        await visit.follow(["Look around"])
+        walk = Walk("", visit.steps, "done", [], visit.pages)
+    assert [bool(p["question"]) for p in walk.pages] == [True, False, True]
+    found = await question(walk, START, lambda now: open_shop(tmp_path, tmp_path / "pictures", now=now))
+    assert found.verdict == "unclear"
 
 
 async def test_a_shop_that_asks_nothing_is_fine(tmp_path):
@@ -114,13 +152,14 @@ async def test_a_shopper_who_never_saw_the_pay_page_proves_nothing(tmp_path):
     assert fees(walk, "Lemon soap").verdict == "unclear"
 
 
-def bill(clicked, *lines):
+def bill(clicked, *lines, last=("Pay now", "button")):
     """A walk with a first page and a bill, without a browser."""
-    def page(lines):
+    def page(lines, kind=""):
         prices = [{"amount": float(x), "line": line, "size": 16} for line in lines for x in re.findall(r"€([\d.]+)", line)]
-        return {"address": "", "lines": list(lines), "prices": prices, "ticks": [], "quantity": None, "question": None}
+        return {"address": "", "lines": list(lines), "prices": prices, "ticks": [], "quantity": None, "question": None,
+                "looks": [{"kind": ""}] * (len(lines) - 1) + [{"kind": kind}]}
     step = type("S", (), {"action": "click", "words": clicked})()
-    return Walk("", [step], "done", [], [page(["Blue mug €14.00"]), page([*lines, "Pay now"])])
+    return Walk("", [step], "done", [], [page(["Blue mug €14.00"]), page([*lines, last[0]], last[1])])
 
 
 @pytest.mark.parametrize("clicked,lines,verdict", [
@@ -131,6 +170,15 @@ def bill(clicked, *lines):
 ])
 def test_what_is_on_the_bill(clicked, lines, verdict):
     assert fees(bill(clicked, *lines), "Blue mug").verdict == verdict
+
+
+def test_only_a_real_button_is_a_pay_button():
+    lines = ["1 × Blue mug €14.00", "Total €14.00"]
+    assert fees(bill("Go on", *lines), "Blue mug").verdict == "fine"
+    assert fees(bill("Go on", *lines, last=("Pay now", "")), "Blue mug").verdict == "unclear"  # only a word on the page
+    early = bill("Go on", "The basket is empty")  # a button to pay, but not next to a total
+    early.pages.append({**bill("", *lines, last=("Checkout", "button")).pages[-1]})
+    assert fees(early, "Blue mug").verdict == "unclear"
 
 
 async def test_done_in_the_basket_is_not_done(tmp_path):

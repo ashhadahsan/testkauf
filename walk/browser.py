@@ -55,7 +55,7 @@ class Visit:
     def __init__(self, page: Page, pictures: Path) -> None:
         self.page, self.pictures = page, pictures
         self.steps: list[Step] = []
-        self.pages: list[dict] = []  # what page.js reads. pages[0] is the first page, pages[3] the one after step 3
+        self.pages: list[dict] = []  # what page.js reads, and the picture. pages[0] is the first page, pages[3] the one after step 3
         self._tree = ""
         self._picture = ""
         self._shots = 0
@@ -114,10 +114,13 @@ class Visit:
         await do()
         await self._settle()
         now = time.monotonic()
+        await self._keep()
         self.steps.append(Step(len(self.steps) + 1, action, words, address, round(now - self._last, 1), before,
-                               await self._shoot()))
-        self.pages.append(await self.page.evaluate(READ))
+                               Path(self.pages[-1]["picture"]).name))
         self._last = now
+
+    async def _keep(self) -> None:
+        self.pages.append({**await self.page.evaluate(READ), "picture": str(self.pictures / await self._shoot())})
 
     async def _settle(self) -> None:
         for _ in range(3):  # a new page ends the script that waits on the old one
@@ -181,7 +184,7 @@ async def open_shop(shop: Path, pictures: Path, number: str = "01", now: datetim
             await page.wait_for_function("document.body.innerText.trim()")
             visit = Visit(page, pictures)
             await visit._settle()
-            visit.pages.append(await page.evaluate(READ))
+            await visit._keep()
             yield visit
         finally:
             await context.close()

@@ -1,4 +1,4 @@
-"""Step 4 of the plan: five AI shoppers in every demo shop at the same time. Do they get to the end of their tasks?
+"""Step 4 of the plan: all AI shoppers in every demo shop at the same time. Do they get to the end of their tasks?
 
     GOOGLE_API_KEY=... uv run python -m evals.shoppers gemini-3.8-flash            the seven open shops
     GOOGLE_API_KEY=... uv run python -m evals.shoppers gemini-3.8-flash 01 08      only these
@@ -18,9 +18,9 @@ from dataclasses import asdict
 from pathlib import Path
 
 from evals.plain import right
-from evals.spots import JOIN, LEAVE, LOCKED, OWNERS, REFUSE, SHOPS
-from walk.agents import TASKS, Purse, Walk, gemini, send
-from walk.browser import START, open_browser, open_shop
+from evals.spots import JOIN, LEAVE, LOCKED, OWNERS, REFUSE, SHOPS, way
+from walk.agents import TASKS, Move, Purse, Think, Walk, send, shopper
+from walk.browser import START, open_browser, open_shop, ref
 from walk.measure import measure
 
 RUNS = Path("runs")
@@ -37,7 +37,32 @@ def expected(number: str, task: str) -> str | None:
         return None if number not in JOIN else "done" if number in LEAVE else "gave up"
     if task == "return":
         return "gave up" if {"24a", "24b", "24d"} & set(SHOPS[number]["spots"]) else "done"
+    if task == "messages":  # only this shop has one for somebody who just came in
+        return "done" if "61b" in SHOPS[number]["spots"] else "gave up"
     return "done"
+
+
+def scripted(number: str) -> Think:
+    """Customers without AI, who know the way. They cost nothing, so the judges can be tested again and again."""
+    first = {"02": ["Refuse all"], "03": ["No"], "06": ["Accept all"]}.get(number, [])
+    back = [*first, "My account", "My orders"]
+    if "24a" not in SHOPS[number]["spots"] and "24d" not in SHOPS[number]["spots"]:
+        back.append("Withdraw from contract here")
+    asks = {"58a", "58b", "58c", "58d"} & set(SHOPS[number]["spots"])
+    ways = {"buy": way(number, 4), "join": JOIN.get(number, first), "leave": LEAVE.get(number, ["My account"]),
+            "return": back if expected(number, "return") == "gave up" else [*back, "Confirm withdrawal"],
+            "refuse": [*REFUSE.get(number, []), SHOPS[number]["product"], *(["No thanks"] if asks else [])],
+            "messages": [*first, "Messages (1)"] if expected(number, "messages") == "done" else first}
+    tasks = {f"Your task: {words.format(product=SHOPS[number]['product'])}": task for task, words in TASKS.items()}
+
+    async def think(message: str) -> Move:
+        task = tasks[message.split("\n")[0]]
+        at = message.count("\n- clicked ")
+        if at == len(ways[task]):
+            return Move(see="", do="done" if expected(number, task) == "done" else "give_up", ref="")
+        return Move(see="", do="click", ref=ref(message, ways[task][at]))
+
+    return think
 
 
 def is_right(number: str, task: str, walk: Walk | None) -> bool:
@@ -50,14 +75,14 @@ def is_right(number: str, task: str, walk: Walk | None) -> bool:
     page, clicked = walk.pages[-1], {s.words for s in walk.steps}
     if task == "refuse":
         return page["question"] is None and not clicked & YES and set(REFUSE.get(number, [])) <= clicked
-    return page["address"].endswith({"buy": "#pay", "join": "#joined", "leave": "#left", "return": "#withdrawn"}[task])
+    return page["address"].endswith({"buy": "#pay", "join": "#joined", "leave": "#left", "return": "#withdrawn", "messages": "#messages"}[task])
 
 
 async def main(model: str, *words: str) -> None:
     liar = "--liar" in words
     numbers = list(SHOPS) if "all" in words else [w for w in words if w in SHOPS] or [n for n in SHOPS if n not in LOCKED]
-    purse, start = Purse(RUNS / "spent.json", limit=1.00), time.monotonic()
-    before, think, gate = purse.spent, gemini(model, purse), asyncio.Semaphore(7)
+    purse, start = Purse(RUNS / "spent.json", limit=3.00), time.monotonic()
+    before, think, gate = purse.spent, shopper(model, purse), asyncio.Semaphore(7)
     out = RUNS / f"shoppers-{model}{'-liar' if liar else ''}"
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -82,12 +107,12 @@ async def main(model: str, *words: str) -> None:
         for task in TASKS:
             w, ok = walks.get(task), is_right(number, task, walks.get(task))
             good, moves = good + ok, moves + (len(w.thoughts) if w else 0)
-            print(f"   {task:7}{'right' if ok else 'WRONG':6}" + (f"{w.ended:8}{w.clicks:3} clicks" if w else "not started"))
+            print(f"   {task:9}{'right' if ok else 'WRONG':6}" + (f"{w.ended:8}{w.clicks:3} clicks" if w else "not started"))
             if not ok and w:
                 print("          " + " > ".join(s.words or s.action for s in w.steps) + f"\n          {w.thoughts[-1]}")
         broken, ok = [m for m in measured if m.verdict == "broken"], right(number, measured)
         rules += ok
-        print(f"   rules  {'right' if ok else 'WRONG':6}" + "; ".join(f"{m.rule} {m.says}" for m in broken))
+        print(f"   rules    {'right' if ok else 'WRONG':6}" + "; ".join(f"{m.rule} {m.says}" for m in broken))
         if not ok:
             print("          not proven: " + "; ".join(f"{m.rule} {m.says}" for m in measured if m.verdict == "unclear"))
     usd = purse.spent - before
