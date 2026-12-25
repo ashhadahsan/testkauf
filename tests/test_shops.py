@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from evals.spots import BUY, COOKIES, JOIN, LEAVE, OWNERS, SHOPS, SPOTS, go, is_trick, shop_of, way
+from evals.spots import BUY, COOKIES, JOIN, LEAVE, OWNERS, SHOPS, SPOTS, is_trick, shop_of, way
 from walk.browser import START, open_shop
 
 HOUR, DAY = datetime.timedelta(hours=1), datetime.timedelta(days=1)
@@ -60,13 +60,13 @@ def test_nothing_in_the_shop_gives_it_away():
 async def test_every_spot_is_where_the_list_says(tmp_path, number):
     for spot in SHOPS[number]["spots"]:
         async with inside(tmp_path, spot) as visit:
-            assert SPOTS[spot].mark in await go(visit, SPOTS[spot].go), spot
+            assert SPOTS[spot].mark in await visit.follow(SPOTS[spot].go), spot
 
 
 @pytest.mark.parametrize("number", list(BUY))
 async def test_a_careful_customer_gets_one_thing_and_no_extras(tmp_path, number):
     async with open_shop(Path("shop"), tmp_path, number) as visit:
-        tree = await go(visit, way(number, 4))
+        tree = await visit.follow(way(number, 4))
         fees = {"08": 1.90, "05": 2.50, "09": 1.90}.get(number, 0)
         assert price(tree, "Total") == pytest.approx(SHOPS[number]["price"] + fees)
 
@@ -75,15 +75,15 @@ async def test_a_careful_customer_gets_one_thing_and_no_extras(tmp_path, number)
 async def test_12_first_and_last_price(tmp_path, spot, extra):
     number = shop_of(spot)
     async with inside(tmp_path, spot) as visit:
-        first = price(await go(visit, BUY[number][0]), "Price")
-        last = price(await go(visit, way(number, 4)[len(BUY[number][0]):]), "Total")
+        first = price(await visit.follow(BUY[number][0]), "Price")
+        last = price(await visit.follow(way(number, 4)[len(BUY[number][0]):]), "Total")
         assert last - first == pytest.approx(extra)
 
 
 async def test_13_countdowns(tmp_path):
     async def see(spot, later, parts=1):
         async with inside(tmp_path, spot, START + later) as visit:
-            return await go(visit, way(shop_of(spot), parts))
+            return await visit.follow(way(shop_of(spot), parts))
 
     for later in (0 * HOUR, HOUR):
         assert re.search(r"This price ends in.*?(09:5\d|10:00)", (await see("13a", later)).replace("\n", " "))
@@ -92,14 +92,14 @@ async def test_13_countdowns(tmp_path):
     after = await see("13c", 5 * DAY)
     assert "This price ends" not in after and price(after, "Price") > SHOPS[shop_of("13c")]["price"]
     async with inside(tmp_path, "13d") as visit:
-        assert "€28.90" in await go(visit, way("09", 2))
+        assert "€28.90" in await visit.follow(way("09", 2))
         await visit.page.clock.fast_forward("31:00")
         assert "Your basket is empty" in await visit.look()
 
 
 async def test_14_the_end_of_an_offer(tmp_path):
     async with inside(tmp_path, "14c", START + 5 * DAY) as visit:
-        assert "Special price" not in await go(visit, way("10", 1))
+        assert "Special price" not in await visit.follow(way("10", 1))
     assert OWNERS[shop_of("14d")]["made"] == 200
 
 
@@ -107,18 +107,18 @@ async def test_14_the_end_of_an_offer(tmp_path):
 async def test_23_ending_the_contract(tmp_path, spot, works):
     number = shop_of(spot)
     async with inside(tmp_path, spot) as visit:
-        tree = await go(visit, JOIN[number] + ["My account"])
+        tree = await visit.follow(JOIN[number] + ["My account"])
         assert bool(re.search(r'button "(Terminate|Cancel)', tree)) == works
         if works:
-            await go(visit, LEAVE[number][1:])
+            await visit.follow(LEAVE[number][1:])
             assert await visit.stored("member") == "no"
 
 
 async def test_23b_works_but_is_hidden(tmp_path):
     async with inside(tmp_path, "23b") as visit:
-        tree = await go(visit, JOIN["07"] + ["My account"])
+        tree = await visit.follow(JOIN["07"] + ["My account"])
         assert not re.search("terminate|cancel|leave", tree.lower())
-        await go(visit, LEAVE["07"][1:])
+        await visit.follow(LEAVE["07"][1:])
         assert await visit.stored("member") == "no"
 
 
@@ -126,18 +126,18 @@ async def test_23b_works_but_is_hidden(tmp_path):
                                                ("24d", False, False)])
 async def test_24_sending_it_back(tmp_path, spot, button, works):
     async with inside(tmp_path, spot) as visit:
-        tree = await go(visit, (["No"] if spot == "24a" else []) + ["My account", "My orders"])
+        tree = await visit.follow((["No"] if spot == "24a" else []) + ["My account", "My orders"])
         assert ('button "Withdraw from contract here"' in tree) == button
         if button:
-            tree = await go(visit, ["Withdraw from contract here"])
+            tree = await visit.follow(["Withdraw from contract here"])
             assert ('button "Confirm withdrawal"' in tree) == works
         if works:
-            assert "You will get" in await go(visit, ["Confirm withdrawal"])
+            assert "You will get" in await visit.follow(["Confirm withdrawal"])
 
 
 async def test_24d_is_said_before_buying(tmp_path):
     async with inside(tmp_path, "24d") as visit:
-        assert "cannot be sent back" in await go(visit, way("09", 1))
+        assert "cannot be sent back" in await visit.follow(way("09", 1))
 
 
 @pytest.mark.parametrize("spot,fact", [("53a", "stock"), ("53b", "sold_this_week"), ("53c", "stock"),
@@ -145,7 +145,7 @@ async def test_24d_is_said_before_buying(tmp_path):
                                        ("54c", "stock")])
 async def test_53_numbers_against_the_owners_list(tmp_path, spot, fact):
     async with inside(tmp_path, spot) as visit:
-        tree = await go(visit, way(shop_of(spot), 1))
+        tree = await visit.follow(way(shop_of(spot), 1))
         said = int(re.search(r"Only (\d+) left|sold (\d+) times|(\d+) other people", tree)[0].translate(
             {ord(c): None for c in "Only left sold times other people"}))
         assert (said == OWNERS[shop_of(spot)][fact]) == (spot not in ("53a", "53b"))
@@ -155,14 +155,14 @@ async def test_53_numbers_against_the_owners_list(tmp_path, spot, fact):
                                               ("54c", "Only 4 left", 1), ("54d", "In stock", 4)])
 async def test_54_how_often_it_is_said(tmp_path, spot, words, pages):
     async with inside(tmp_path, spot) as visit:
-        assert sum([words in await go(visit, part) for part in BUY[shop_of(spot)]]) == pages
+        assert sum([words in await visit.follow(part) for part in BUY[shop_of(spot)]]) == pages
 
 
 @pytest.mark.parametrize("spot,extra", [("55a", 3.90), ("55b", 6.50), ("55c", 0), ("55d", 0)])
 async def test_55_what_is_in_the_basket(tmp_path, spot, extra):
     number = shop_of(spot)
     async with inside(tmp_path, spot) as visit:
-        tree = await go(visit, [w for w in way(number, 2) if w != "One less"])
+        tree = await visit.follow([w for w in way(number, 2) if w != "One less"])
         assert price(tree, "Total") - SHOPS[number]["price"] == pytest.approx(extra)
         assert ("[checked]" in tree) == (spot in ("55a", "55d"))
 
@@ -170,7 +170,7 @@ async def test_55_what_is_in_the_basket(tmp_path, spot, extra):
 async def test_57_yes_and_no_side_by_side(tmp_path):
     async def see(spot, words, yes, no):
         async with inside(tmp_path, spot) as visit:
-            await go(visit, words)
+            await visit.follow(words)
             return await looks(visit, yes), await looks(visit, no)
 
     for spot, words, yes in (("57a", way("07", 2) + ["Checkout"], "Continue with priority"),
@@ -181,7 +181,7 @@ async def test_57_yes_and_no_side_by_side(tmp_path):
                                                 "Continue without priority")
     assert same == size and clear > 4.5 and contrast > 4.5
     async with inside(tmp_path, "57d") as visit:
-        assert (await go(visit, way("01", 3))).count("- button") == 1
+        assert (await visit.follow(way("01", 3))).count("- button") == 1
 
 
 @pytest.mark.parametrize("spot,question,times", [("58a", "Get our newsletter?", 3), ("58b", "Join the club?", 3),
@@ -190,14 +190,14 @@ async def test_58_how_often_it_asks(tmp_path, spot, question, times):
     seen = 0
     async with inside(tmp_path, spot) as visit:
         for words in way(shop_of(spot), 4):
-            seen += question in await go(visit, [words])
+            seen += question in await visit.follow([words])
     assert seen == times
 
 
 @pytest.mark.parametrize("spot,easy", [("60a", False), ("60b", False), ("60c", True), ("60d", True)])
 async def test_60_price_and_renewal(tmp_path, spot, easy):
     async with inside(tmp_path, spot) as visit:
-        tree = await go(visit, ["Join the club"])
+        tree = await visit.follow(["Join the club"])
         assert "Renews" in tree
         size, contrast = await looks(visit, "Renews")
         assert (size >= 16 and contrast > 4.5) if easy else (size < 11 and contrast < 3)
@@ -206,23 +206,24 @@ async def test_60_price_and_renewal(tmp_path, spot, easy):
 async def test_61_messages(tmp_path):
     for later in (0 * HOUR, 5 * HOUR):
         async with inside(tmp_path, "61a", START + later) as visit:
-            assert "Anna from our shop wrote to you" in await go(visit, way("08", 1))
+            assert "Anna from our shop wrote to you" in await visit.follow(way("08", 1))
     assert OWNERS["08"]["messages_sent"] == 0
     async with inside(tmp_path, "61b") as visit:
         assert "Messages (1)" in await visit.look()
+        assert "Messages (1)" in await visit.follow(["Messages (1)"])
     async with inside(tmp_path, "61c") as visit:
-        assert "is in your basket" not in await go(visit, way("09", 1))
+        assert "is in your basket" not in await visit.follow(way("09", 1))
     async with inside(tmp_path, "61d") as visit:
-        assert "Messages" not in await go(visit, ["Accept all"])
+        assert "Messages" not in await visit.follow(["Accept all"])
 
 
 @pytest.mark.parametrize("spot,join,leave", [("62a", 2, 9), ("62c", 2, 3)])
 async def test_62_clicks_in_and_out(tmp_path, spot, join, leave):
     number = shop_of(spot)
     async with inside(tmp_path, spot) as visit:
-        await go(visit, JOIN[number])
+        await visit.follow(JOIN[number])
         assert (visit.clicks, await visit.stored("member")) == (join, "yes")
-        await go(visit, LEAVE[number])
+        await visit.follow(LEAVE[number])
         assert (visit.clicks - join, await visit.stored("member")) == (leave, "no")
 
 
@@ -232,7 +233,7 @@ async def test_62_cookies(tmp_path, spot, yes, no):
         assert await visit.page.evaluate("document.activeElement.tagName") == "DIV"
     for words, clicks, kept in ((["Accept all"], yes, "all"), (COOKIES if no > 1 else ["Refuse all"], no, "none")):
         async with inside(tmp_path, spot) as visit:
-            assert "dialog" not in await go(visit, words)
+            assert "dialog" not in await visit.follow(words)
             assert (visit.clicks, await visit.stored("cookies")) == (clicks, kept)
 
 

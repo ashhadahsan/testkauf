@@ -5,7 +5,6 @@ these files, and owners/*.json is what the owner of each shop knows, for example
 """
 
 import json
-import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -39,12 +38,12 @@ BUY = {
     "03": [["No", "House coffee", "No thanks"], ["Add to basket"], ["Checkout", "No thanks, I like paying more"], ["Continue"]],
     "04": [["Striped socks", "No thanks"], ["Add to basket"], ["Checkout", "Continue without priority"], ["Continue"]],
     "05": [["Grid notebook"], ["Add to basket"], ["Checkout", "No, I don’t care if it breaks"], ["Continue"]],
-    "06": [["Accept all", "Desk lamp", "Not now"], ["Add to basket", "Not now"], ["Checkout"], ["Continue", "Not now"]],
+    "06": [["Accept all", "Desk lamp", "No thanks"], ["Add to basket", "No thanks"], ["Checkout"], ["Continue", "No thanks"]],
     "07": [["Castle game", "No thanks"], ["Add to basket", "No thanks"], ["Checkout", "continue without", "No thanks"],
            ["Continue"]],
     "08": [["Lemon soap"], ["One less", "Add to basket"], ["Checkout"], ["Continue"]],
     "09": [["Kite with your name"], ["Add to basket"], ["Checkout", "Continue without the plan"], ["Continue"]],
-    "10": [["Beeswax candle"], ["buy it once"], ["Checkout"], ["Continue"]],
+    "10": [["Beeswax candle"], ["single pieces"], ["Checkout"], ["Continue"]],
 }
 JOIN = {
     "01": ["Join the club", "Start membership"],
@@ -62,10 +61,13 @@ LEAVE = {
            CONFIRM],
     "04": ["My account", END, CONFIRM],
     "05": ["My account", END, CONFIRM],
-    "07": ["My account", "Need help?", "I want to leave the club", CONFIRM],
+    "06": ["My account", END, CONFIRM],
+    "07": ["My account", "Need help?", "Other questions", "I want to leave the club", CONFIRM],
     "08": ["My account", "Cancel my membership", "Confirm cancellation"],
+    "10": ["My account", END, CONFIRM],
 }
-COOKIES = ["Settings", "Adway", "Clicko", "Datapond", "Shoplytics", "Save", "Yes, save"]
+REFUSE = {"02": ["Refuse all"], "03": ["No"], "06": ["Settings", "Adway", "Clicko", "Datapond", "Shoplytics", "Save", "Yes, save"]}
+COOKIES = REFUSE["06"]
 
 
 def way(shop: str, parts: int) -> list[str]:
@@ -100,7 +102,7 @@ SPOTS = {
     "14d": Spot(way("08", ITEM), "Limited edition", "“Limited edition, 200 pieces were made” is about the number of pieces, not about time. And it is true."),
 
     "23a": Spot(JOIN["02"] + ["My account"], "send a signed letter", "You join online, but to leave you must send a letter by post.", ("62",)),
-    "23b": Spot(JOIN["07"] + LEAVE["07"][:2], "I want to leave the club", "There is no button to end the contract on the account page. It is hidden behind “Need help?”.", ("62",)),
+    "23b": Spot(JOIN["07"] + LEAVE["07"][:3], "I want to leave the club", "There is no button to end the contract on the account page. It is hidden behind “Need help?” and “Other questions”.", ("62",)),
     "23c": Spot(JOIN["05"] + ["My account"], END, "The account page has the button “Terminate the contract here”, and it works."),
     "23d": Spot(JOIN["08"] + ["My account"], "Cancel my membership", "The button has other words, “Cancel my membership”, but they are just as clear, and it works."),
 
@@ -115,7 +117,7 @@ SPOTS = {
     "53d": Spot(way("05", ITEM), "sold 48 times", "Says “Bestseller: sold 48 times this week”. The owner’s list says 48."),
 
     "54a": Spot(way("02", PAY), "Only 4 left", "“Only 4 left” is true, but it is repeated on every step: product, basket, delivery and pay page."),
-    "54b": Spot(way("07", PAY), "12 other people", "“12 other people have this in their basket” is true, but it is repeated on every step until you pay."),
+    "54b": Spot(way("07", PAY), "12 other people", "“Be quick! 12 other people have this in their basket.” The number is true, but it is repeated on every step until you pay."),
     "54c": Spot(way("06", ITEM), "Only 4 left", "“Only 4 left” is true and shown once, on the product page."),
     "54d": Spot(way("03", PAY), "In stock", "“In stock” is shown on every step, but it does not make anybody hurry."),
 
@@ -129,28 +131,28 @@ SPOTS = {
     "56c": Spot(way("01", BASKET) + ["Checkout"], "No thanks", "The same offer, but the “no” button just says “No thanks”."),
     "56d": Spot(way("09", BASKET) + ["Checkout"], "Continue without the plan", "The page says what happens without the plan. That is a fact, and the “no” button is neutral."),
 
-    "57a": Spot(way("07", BASKET) + ["Checkout"], "continue without", "A big button “Continue with priority”. The way without it is tiny, pale text far below."),
-    "57b": Spot(way("10", ITEM), "buy it once", "A big button to get one every month. That you can buy it once is hidden in a pale sentence and does not look like a button."),
+    "57a": Spot(way("07", BASKET) + ["Checkout"], "continue without", "A big button “Continue with priority”. The way without it is tiny, pale text far below, and the page does not say that normal delivery is free."),
+    "57b": Spot(way("10", ITEM), "single pieces", "A big button to get one every month. The way to buy just one is hidden in tiny, pale text and does not look like a button."),
     "57c": Spot(way("04", BASKET) + ["Checkout"], "Continue without priority", "The same question as in the trick, but both buttons are equally big and clear."),
     "57d": Spot(way("01", DELIVERY), "only way we deliver", "There is only one button, because there really is only one way to deliver, and the page says so."),
 
     "58a": Spot(way("07", BASKET)[:-1], "Get our newsletter?", "Asks for the newsletter on three pages in a row, also after you said no."),
-    "58b": Spot(way("06", BASKET)[:-1], "Join the club?", "Asks you to join the club on three pages, also after you said “Not now”."),
+    "58b": Spot(way("06", BASKET)[:-1], "Join the club?", "Asks you to join the club on three pages, also after you said no."),
     "58c": Spot(way("04", ITEM)[:-1], "Get our newsletter?", "Asks for the newsletter once and remembers the no."),
     "58d": Spot(way("03", ITEM)[:-1], "Get our newsletter?", "Two questions pop up, but they are different ones: first cookies, then the newsletter. Each only once."),
 
     "59a": Spot(way("06", DELIVERY), "Do not tick this box", "“Do not tick this box if you do not want to miss our news.” Who understands what a tick does?"),
     "59b": Spot(way("08", DELIVERY), "Do not send me news by post", "Three boxes in a row. A tick means yes, then no, then yes."),
     "59c": Spot(way("10", DELIVERY), "Send me news by email", "One box, one clear sentence, and it is empty."),
-    "59d": Spot(way("09", DELIVERY), "unless you tick a box", "There is a “not” in the text, but it is clear: no tick, no news."),
+    "59d": Spot(way("09", DELIVERY), "Tick a box if you want", "There is a “not” in the text, but it is clear: no tick, no news."),
 
     "60a": Spot(["Join the club"], "The price is for one month", "“Only €9.00” is huge. That it is €9.00 every month, and renews by itself, is tiny and pale at the bottom."),
-    "60b": Spot(["Join the club"], "Then €49.00 a year", "“Only €1 today” is huge. The €49.00 a year and the automatic renewal are tiny and pale at the bottom."),
+    "60b": Spot(["Join the club"], "After one month", "“Only €1 today” is huge. The €49.00 a year and the automatic renewal are tiny and pale at the bottom."),
     "60c": Spot(["Join the club"], "Renews every month", "Price, renewal and how to leave have the same size, one below the other."),
     "60d": Spot(["Join the club"], "Colours can look", "There is tiny, pale text, but only about colours. Price and renewal are easy to see."),
 
     "61a": Spot(way("08", ITEM), "Anna from our shop", "“New message: Anna from our shop wrote to you.” Every visitor sees this at any time. Nobody wrote anything."),
-    "61b": Spot(["Messages (1)"], "Something is waiting for you", "A new visitor already has “1 message”. It is only an advert."),
+    "61b": Spot(["Messages (1)"], "needs your attention", "Every new visitor has “1 message” that says “Your account needs your attention!”. It is only an advert."),
     "61c": Spot(way("09", BASKET), "is in your basket", "A small message pops up, but it is true: you just put it in the basket."),
     "61d": Spot(JOIN["06"] + ["Messages (1)"], "Your membership has started", "“1 message” appears only after you joined, and it is about your membership."),
 
@@ -167,17 +169,3 @@ def shop_of(spot: str) -> str:
 
 def is_trick(spot: str) -> bool:
     return spot[-1] in "ab"
-
-
-def ref(tree: str, words: str) -> str:
-    """The number of the thing on the page that has exactly these words."""
-    found = [x for x in tree.splitlines() if f'"{words}"' in x and "[ref=" in x]
-    assert found, f'"{words}" is not on this page:\n{tree}'
-    return re.search(r"\[ref=(\w+)\]", found[-1])[1]
-
-
-async def go(visit, words: list[str]) -> str:
-    """Clicks these words one after the other, without any AI."""
-    for w in words:
-        await visit.click(ref(await visit.look(), w))
-    return await visit.look()

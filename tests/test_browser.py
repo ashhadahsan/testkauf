@@ -4,8 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from evals.spots import ref
-from walk.browser import Missed, open_shop
+from walk.browser import Missed, open_shop, ref
 
 SHOP = Path("shop")
 

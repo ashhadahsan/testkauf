@@ -7,7 +7,7 @@ import asyncio
 import json
 from pathlib import Path
 
-from evals.spots import RULES, SHOPS, SPOTS, go, is_trick, shop_of
+from evals.spots import RULES, SHOPS, SPOTS, is_trick, shop_of
 from walk.browser import open_shop
 
 OUT = Path("runs/check")
@@ -25,7 +25,7 @@ FIND = """words => {
 async def look(name: str, gate: asyncio.Semaphore) -> dict:
     spot, number = SPOTS[name], shop_of(name)
     async with gate, open_shop(Path("shop"), OUT / name, number) as visit:
-        await go(visit, spot.go)
+        await visit.follow(spot.go)
         box = await visit.page.evaluate(FIND, spot.mark)
         await visit.page.screenshot(path=OUT / f"{name}.jpg", type="jpeg", quality=85)
     return {"id": name, "trick": is_trick(name), "shop": f"{number} {SHOPS[number]['name']}", "say": spot.say,

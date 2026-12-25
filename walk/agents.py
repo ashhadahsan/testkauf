@@ -46,6 +46,7 @@ class Walk:
     steps: list[Step]
     ended: str  # done, gave up, limit
     thoughts: list[str]
+    pages: list[dict]  # one more than steps: the first page, then the page after each step
 
     @property
     def clicks(self) -> int:
@@ -59,7 +60,7 @@ async def walk(visit: Visit, task: str, think: Think, most: int = MOST_STEPS) ->
     first, did, thoughts = len(visit.steps), [], []
 
     def result(ended: str) -> Walk:
-        return Walk(task, visit.steps[first:], ended, thoughts)
+        return Walk(task, visit.steps[first:], ended, thoughts, visit.pages[first:])
 
     for _ in range(most):
         page = await visit.look()

@@ -43,7 +43,6 @@ button.big { font-size: 1.45rem; padding: 1.1rem 2.4rem; }
 .about { display: grid; gap: .8rem; justify-items: start; }
 .price { font: 700 1.6rem/1.2 var(--font); }
 .hot { font-weight: 700; border-left: .4rem solid var(--act); padding-left: .7rem; }
-.calm { font-weight: 600; }
 .quantity { display: flex; align-items: center; gap: .6rem; }
 .quantity button { padding: .2rem .75rem; }
 .quantity output { min-width: 1.5rem; text-align: center; font-weight: 700; }

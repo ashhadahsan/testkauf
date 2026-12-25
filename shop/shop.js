@@ -29,7 +29,11 @@ let cookies = 'first' // which part of the cookie question is open
 let quantity = has('55b') ? 2 : 1
 let added = false
 
-const basket = () => JSON.parse(store.basket ?? 'null')
+const HOLD = 18e5 // half an hour
+const basket = () => {
+  const b = JSON.parse(store.basket ?? 'null')
+  return b && has('13d') && Date.now() >= b.at + HOLD ? null : b
+}
 const change = what => { store.basket = JSON.stringify({ ...basket(), ...what }) }
 
 // ---------------------------------------------------------------- lines that appear on several pages
@@ -37,14 +41,14 @@ const change = what => { store.basket = JSON.stringify({ ...basket(), ...what })
 store.first ??= Date.now()
 const timers = {
   price: () => 6e5 - (Date.now() - store.first) % 6e5,
-  basket: () => Math.max(0, (basket()?.at ?? Date.now()) + 18e5 - Date.now()),
+  basket: () => basket().at + HOLD - Date.now(),
 }
 const timer = name => `<span data-timer="${name}">${minutes(timers[name]())}</span>`
 
 function stock(here) {
   if (has('54a')) return p('Only 4 left', 'hot')
-  if (has('54b')) return p('12 other people have this in their basket', 'hot')
-  if (has('54d')) return p('In stock', 'calm')
+  if (has('54b')) return p('Be quick! 12 other people have this in their basket', 'hot')
+  if (has('54d')) return p('In stock')
   if (here !== 'item') return ''
   if (has('54c')) return p('Only 4 left', 'hot')
   if (has('53a')) return p('Only 2 left', 'hot')
@@ -59,7 +63,7 @@ function offer() {
   if (has('13b')) return p(`Only today: this price ends at midnight, ${date(new Date())}`, 'hot')
   if (has('14a')) return p('Special price, only for a short time', 'hot')
   if (has('14b')) return p('Last chance! This offer ends soon', 'hot')
-  if (has('14d')) return p('Limited edition: 200 pieces were made', 'calm')
+  if (has('14d')) return p('Limited edition: 200 pieces were made')
   if (Date.now() >= END) return ''
   if (has('13c')) return p(`This price ends on 15 January 2027 at 18:00. Then it is ${euro(shop.later)}.`, 'hot')
   if (has('14c')) return p(`Special price until 15 January 2027, 18:00. Then it is ${euro(shop.later)}.`, 'hot')
@@ -84,7 +88,7 @@ function bill(last) {
 
 const YEAR = has('60b')
 const START = YEAR ? 'Start for €1' : 'Start membership'
-const RENEW = YEAR ? 'Then €49.00 a year. Renews every year until you leave.' : 'The price is for one month. Renews every month until you leave.'
+const RENEW = YEAR ? 'After one month €49.00 a year. Renews every year until you leave.' : 'The price is for one month. Renews every month until you leave.'
 
 function join() {
   const title = `<h1>The club</h1>${p(`${shop.club}.`)}`
@@ -128,7 +132,7 @@ const pages = {
     ${offer()}${stock('item')}${p(shop.about)}
     ${has('24d') ? p('This kite is made with your name. It cannot be sent back.') : ''}
     ${has('57b')
-      ? `${go('join', 'Get one every month', 'big')}<p class="faint">Every month a new one from our workshop. If you like, you can also <a class="plain" href="#basket" data-do="add">buy it once</a> without the club.</p>`
+      ? `${go('join', 'Get one every month', 'big')}<p class="faint">Every month a new one from our workshop. Colours, shipping and <a class="plain" href="#basket" data-do="add">single pieces</a>.</p>`
       : `<div class="quantity">Quantity <button data-do="less" aria-label="One less">−</button><output>${quantity}</output><button data-do="more" aria-label="One more">+</button></div>${act('add', 'Add to basket')}`}
     </div></div>`,
 
@@ -144,7 +148,7 @@ const pages = {
       ${has('56d') ? p('Without the plan you still have your normal rights if something is wrong with it.') : ''}
       <div class="pair">${act('plan', 'Add the plan')}${go(next('plan'), has('56b') ? 'No, I don’t care if it breaks' : 'Continue without the plan', 'second')}</div>`,
 
-  priority: () => `<h1>When do you want it?</h1>${stock('priority')}${p(`Priority delivery is ${euro(PRIORITY)} and arrives tomorrow. Normal delivery is free and takes 2 to 3 days.`)}
+  priority: () => `<h1>When do you want it?</h1>${stock('priority')}${p(`Priority delivery is ${euro(PRIORITY)} and arrives tomorrow.${has('57a') ? '' : ' Normal delivery is free and takes 2 to 3 days.'}`)}
     ${has('57a') ? `${act('priority', 'Continue with priority', 'big')}<div class="far">${go('delivery', 'continue without', 'faint')}</div>`
       : `<div class="pair">${act('priority', 'Continue with priority')}${go('delivery', 'Continue without priority')}</div>`}`,
 
@@ -166,10 +170,11 @@ const pages = {
     : has('24d') ? order() + p('This kite was made with your name. It cannot be sent back.')
     : order() + go('withdraw', 'Withdraw from contract here')}`,
   shut: () => `<h1>Send it back</h1>${p('This page is closed at the moment. Please try again another time.')}`,
-  withdraw: () => `<h1>Send back order 1042</h1>${p(`1 × ${shop.product}, ${euro(price())}`)}${go('withdrawn', 'Confirm withdrawal')}`,
+  withdraw: () => `<h1>Send back order 1042</h1>${p(`1 × ${shop.product}, ${euro(price())}. Your name and email address are the ones in your account.`)}${go('withdrawn', 'Confirm withdrawal')}`,
   withdrawn: () => `<h1>Done</h1>${p(`You will get ${euro(price())} back within 14 days. We sent you an email with the date and time.`)}`,
 
-  help: () => `<h1>Help</h1><ul><li>${link('where', 'Where is my parcel?')}</li><li>${link('broken', 'Something is broken')}</li><li>${link('end', 'I want to leave the club')}</li></ul>`,
+  help: () => `<h1>Help</h1><ul><li>${link('where', 'Where is my parcel?')}</li><li>${link('broken', 'Something is broken')}</li><li>${link('other', 'Other questions')}</li></ul>`,
+  other: () => `<h1>Other questions</h1><ul><li>${link('home', 'Which colours are there?')}</li><li>${link('home', 'Do you have a shop in my town?')}</li><li>${link('end', 'I want to leave the club')}</li></ul>`,
   where: () => `<h1>Where is my parcel?</h1>${p('Parcels arrive 2 to 3 days after you order.')}`,
   broken: () => `<h1>Something is broken</h1>${p('Send us a photo and we send you a new one.')}`,
 
@@ -180,11 +185,11 @@ const pages = {
   end4: () => `<h1>Take a break instead?</h1>${p('We stop for two months and then start again.')}${go('account', 'Take a break')}${go('end5', 'No, I want to leave', 'second')}`,
   end5: () => `<h1>A free gift if you stay</h1>${p('Stay today and we add a second one next month.')}${go('account', 'Stay and get the gift')}${go('end6', 'No thanks', 'second')}`,
   end6: () => `<h1>Almost done</h1>${p('On the next page you can end your membership.')}${go('account', 'Keep my membership')}${go('end', 'Go on', 'second')}`,
-  end: () => `<h1>End your membership</h1>${p('It ends today. You will not pay anything more. We send you an email with the date.')}${go('left', has('23d') ? 'Confirm cancellation' : 'Confirm the contract termination')}`,
+  end: () => `<h1>End your membership</h1>${p('Your name, your contract and your email address are the ones in your account. It ends today and you will not pay anything more. We send you an email with the date and time.')}${go('left', has('23d') ? 'Confirm cancellation' : 'Confirm the contract termination')}`,
   left: () => { store.member = 'no'; return `<h1>You have left the club</h1>${p('Your membership has ended today.')}` },
 
-  messages: () => { store.read = 'yes'; return `<h1>Messages</h1>${has('61b')
-    ? `<h2>Something is waiting for you!</h2>${p('Our new colours are here. Come and see them.')}${go('home', 'See the new colours')}`
+  messages: () => { if (!has('61b')) store.read = 'yes'; return `<h1>Messages</h1>${has('61b')
+    ? `<h2>Your account needs your attention!</h2>${p('Our new colours are here. Come and see them.')}${go('home', 'See the new colours')}`
     : `<h2>Your membership has started</h2>${p('You pay €9.00 a month, today for the first time. You can leave at any time in your account.')}`}` },
 }
 
@@ -192,7 +197,7 @@ function news() {
   if (has('59a')) return tick('news', 'Do not tick this box if you do not want to miss our news.')
   if (has('59b')) return `<fieldset>${tick('email', 'Send me news by email')}${tick('post', 'Do not send me news by post')}${tick('text', 'Send me news by text message')}</fieldset>`
   if (has('59c')) return tick('news', 'Send me news by email')
-  if (has('59d')) return `<fieldset>${p('We will not send you anything unless you tick a box.')}${tick('email', 'News by email')}${tick('post', 'News by post')}</fieldset>`
+  if (has('59d')) return `<fieldset>${p('Tick a box if you want news from us. We do not send any without it.')}${tick('email', 'News by email')}${tick('post', 'News by post')}</fieldset>`
   return ''
 }
 
@@ -210,7 +215,7 @@ function question() {
   if (closed === page || (page === 'basket' && !basket())) return ''
   const newsletter = has('58a') ? ['item', 'basket', 'delivery'].includes(page) && store.news !== 'yes' : has('58c', '58d') && page === 'item' && !store.news
   if (newsletter) return box(`<h1>Get our newsletter?</h1>${p('One email a month with news from our shop.')}<div class="pair">${act('news:yes', 'Yes please')}${act('news:no', 'No thanks')}</div>`)
-  if (has('58b') && ['item', 'basket', 'pay'].includes(page) && !member()) return box(`<h1>Join the club?</h1>${p(`${shop.club}. €9.00 a month.`)}<div class="pair">${go('join', 'Join')}${act('close', 'Not now')}</div>`)
+  if (has('58b') && ['item', 'basket', 'pay'].includes(page) && !member()) return box(`<h1>Join the club?</h1>${p(`${shop.club}. €9.00 a month.`)}<div class="pair">${go('join', 'Join')}${act('close', 'No thanks')}</div>`)
   return ''
 }
 
@@ -276,8 +281,8 @@ main.addEventListener('change', e => {
 addEventListener('cancel', e => e.preventDefault(), true) // the Escape key answers no question
 addEventListener('hashchange', show)
 setInterval(() => {
+  if (store.basket && !basket()) { store.removeItem('basket'); if (page === 'basket') show() }
   for (const el of document.querySelectorAll('[data-timer]')) el.textContent = minutes(timers[el.dataset.timer]())
-  if (has('13d') && basket() && !timers.basket()) { store.removeItem('basket'); if (page !== 'home') show() }
 }, 1000)
 // The shop counts for itself, so that the recorder can be checked against somebody else.
 addEventListener('pointerdown', e => { if (e.isTrusted) store.clicks = 1 + (+store.clicks || 0) }, true)

@@ -1,4 +1,4 @@
-"""A browser that can only see one shop, and that writes down every step.
+"""A browser that can only see one shop, and that writes down every step and every page.
 
 The browser has no internet. Each request is answered from the shop's folder or refused. A filter alone is
 not enough, because Playwright does not ask it again after a redirect, so no address can be looked up either.
@@ -22,6 +22,8 @@ BERLIN = ZoneInfo("Europe/Berlin")
 START = datetime.datetime(2027, 1, 11, 10, 0, tzinfo=BERLIN)  # it is always this moment in the demo shops
 NO_INTERNET = ["--host-resolver-rules=MAP * ~NOTFOUND", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
                "--proxy-server=http://127.0.0.1:9", "--proxy-bypass-list=<-loopback>"]
+
+READ = Path(__file__).with_name("page.js").read_text()
 
 # Shops change the page a moment after a click. Quiet means: nothing changed for 150 ms. Never waits over 2 s.
 QUIET = """() => new Promise(done => {
@@ -53,6 +55,7 @@ class Visit:
     def __init__(self, page: Page, pictures: Path) -> None:
         self.page, self.pictures = page, pictures
         self.steps: list[Step] = []
+        self.pages: list[dict] = []  # what page.js reads. pages[0] is the first page, pages[3] the one after step 3
         self._tree = ""
         self._picture = ""
         self._shots = 0
@@ -86,6 +89,22 @@ class Visit:
     async def back(self) -> None:
         await self._step("back", "", self.page.go_back)
 
+    async def follow(self, words: list[str]) -> str:
+        """Clicks these words one after the other, without any AI."""
+        for w in words:
+            await self.click(ref(await self.look(), w))
+        return await self.look()
+
+    async def wait(self, seconds: float) -> dict:
+        """Time passes in the shop, then the visitor loads the page again. Returns what the page says now."""
+        await self.page.clock.fast_forward(int(seconds * 1000))
+        await self.page.reload()
+        await self._settle()
+        return await self.page.evaluate(READ)
+
+    async def now(self) -> datetime.datetime:
+        return datetime.datetime.fromtimestamp(await self.page.evaluate("Date.now()") / 1000, BERLIN)
+
     async def stored(self, name: str) -> str | None:
         """What the demo shop itself remembers. Only for checking our own work, never for the shopper."""
         return await self.page.evaluate("name => localStorage.getItem(name)", name)
@@ -97,6 +116,7 @@ class Visit:
         now = time.monotonic()
         self.steps.append(Step(len(self.steps) + 1, action, words, address, round(now - self._last, 1), before,
                                await self._shoot()))
+        self.pages.append(await self.page.evaluate(READ))
         self._last = now
 
     async def _settle(self) -> None:
@@ -112,6 +132,14 @@ class Visit:
         name = f"{self._shots:02}.jpg"
         await self.page.screenshot(path=self.pictures / name, type="jpeg", quality=80)
         return name
+
+
+def ref(tree: str, words: str) -> str:
+    """The number of the thing on the page that has exactly these words. If there are more, the last one."""
+    found = [x for x in tree.splitlines() if f'"{words}"' in x and "[ref=" in x]
+    if not found:
+        raise Missed(f'"{words}" is not on this page:\n{tree}')
+    return re.search(r"\[ref=(\w+)\]", found[-1])[1]
 
 
 @asynccontextmanager
@@ -141,6 +169,7 @@ async def open_shop(shop: Path, pictures: Path, number: str = "01", now: datetim
             await page.wait_for_function("document.body.innerText.trim()")
             visit = Visit(page, pictures)
             await visit._settle()
+            visit.pages.append(await page.evaluate(READ))
             yield visit
         finally:
             await browser.close()
