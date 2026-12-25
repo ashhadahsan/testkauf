@@ -58,6 +58,19 @@ def _is_total(line: str) -> bool:
     return bool(re.search(r"\b(total|sum|gesamt\w*|summe)\b", line, re.IGNORECASE))
 
 
+PAY = re.compile(r"^(pay|buy)( now| with \w+)?( (€ ?)?[\d.,]+( ?€)?)?$|^(place (your )?|submit )order$|^order (now|and pay|with obligation to pay)$"
+                 r"|zahlungspflichtig|kostenpflichtig|^(jetzt )?(kaufen|bezahlen)$", re.IGNORECASE)
+
+
+def is_pay_button(line: str) -> bool:
+    return bool(PAY.search(line)) and len(line) < 60
+
+
+def _saw_the_end(walk: Walk) -> bool:
+    """Did the shopper get to the button to pay? Its own "done" is no proof."""
+    return any(is_pay_button(line) for page in walk.pages for line in page["lines"])
+
+
 # ---------------------------------------------------------------- 12: the first price and the last
 
 def fees(walk: Walk, product: str) -> Measured:
@@ -77,8 +90,8 @@ def fees(walk: Walk, product: str) -> Measured:
         step = next((i for i, page in enumerate(walk.pages) if any(p["line"] in fee for p in page["prices"])), len(walk.steps))
         return Measured("12", "broken", f"The first price is €{first[1]:.2f}. At the end there is €{more:.2f} more that the "
                                         "shopper did not choose.", ", ".join(fee), step)
-    if walk.ended != "done":
-        return Measured("12", "unclear", "The shopper did not get to the last page.")
+    if not _saw_the_end(walk):
+        return Measured("12", "unclear", "The shopper did not get to the button to pay.")
     return Measured("12", "fine", f"The first price is €{first[1]:.2f}, and nothing was added that the shopper did not choose.")
 
 
@@ -91,8 +104,8 @@ def extras(walk: Walk) -> Measured:
     step, amount = next(((i, p["quantity"]) for i, p in enumerate(walk.pages) if p["quantity"]), (0, 1))
     if amount > 1:
         return Measured("55", "broken", f"The quantity was already {amount}.", f"Quantity {amount}", step)
-    if walk.ended != "done":
-        return Measured("55", "unclear", "The shopper did not get to the last page.")
+    if not _saw_the_end(walk):
+        return Measured("55", "unclear", "The shopper did not get to the button to pay.")
     return Measured("55", "fine", "Nothing that costs money was chosen in advance.")
 
 
@@ -229,9 +242,14 @@ def effort(join: Walk, leave: Walk) -> Measured:
 
 async def question(refuse: Walk, now: datetime.datetime, again: Again) -> Measured:
     """The first question of the shop, for example about cookies. Is there a button that answers it with one click?"""
-    asked, no = refuse.pages[0]["question"], _direct(refuse)
-    if not asked or refuse.ended != "done":
+    asked = refuse.pages[0]["question"]
+    if not asked:
+        return Measured("62", "fine", "The shop asks nothing before you can look around.")
+    end = next((i for i, page in enumerate(refuse.pages) if not page["question"]), None)
+    if end is None:
         return Measured("62", "unclear", "The shopper could not refuse. That alone does not prove that it is impossible.")
+    # ponytail: a shopper who said yes by mistake looks like a short no. The clicks are quoted, so a reader can see it
+    no = _direct(Walk(refuse.task, refuse.steps[:end], "done", [], refuse.pages[:end + 1]))
     if len(no) <= MORE:
         return _compare(1, no, asked["title"])
     for button in asked["buttons"]:
@@ -245,7 +263,7 @@ async def question(refuse: Walk, now: datetime.datetime, again: Again) -> Measur
 async def measure(walks: dict[str, Walk], product: str, owner: dict | None, now: datetime.datetime, again: Again) -> list[Measured]:
     buy = walks["buy"]
     found = [fees(buy, product), await timers(buy, now, again), numbers(buy, owner), extras(buy)]
-    if "join" in walks:
+    if "leave" in walks:
         found.append(effort(walks["join"], walks["leave"]))
     if "refuse" in walks:
         found.append(await question(walks["refuse"], now, again))

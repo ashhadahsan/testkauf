@@ -9,13 +9,13 @@ import datetime
 import re
 import time
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
-from playwright.async_api import Error, Page, Route, async_playwright
+from playwright.async_api import Browser, Error, Page, Route, async_playwright
 
 HOST = "shop.test"
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -143,9 +143,22 @@ def ref(tree: str, words: str) -> str:
 
 
 @asynccontextmanager
+async def open_browser() -> AsyncIterator[Browser]:
+    async with async_playwright() as p:
+        browser = await p.chromium.launch(args=NO_INTERNET)
+        try:
+            yield browser
+        finally:
+            await browser.close()
+
+
+@asynccontextmanager
 async def open_shop(shop: Path, pictures: Path, number: str = "01", now: datetime.datetime = START,
-                    seen: bool = False) -> AsyncIterator[Visit]:
-    """A new visitor each time: empty memory, no cookies. The clock in the shop starts at now and runs."""
+                    browser: Browser | None = None) -> AsyncIterator[Visit]:
+    """A new visitor each time: empty memory, no cookies. The clock in the shop starts at now and runs.
+
+    Many visitors can share one browser. It is faster, and they still know nothing of each other.
+    """
     shop = shop.resolve()
     pictures.mkdir(parents=True, exist_ok=True)
 
@@ -157,10 +170,9 @@ async def open_shop(shop: Path, pictures: Path, number: str = "01", now: datetim
         else:
             await route.abort("aborted")  # this word keeps the shopper on its page. Others show an error page
 
-    async with async_playwright() as p:
-        browser = await p.chromium.launch(headless=not seen, args=NO_INTERNET)
-        context = await browser.new_context(viewport={"width": 1100, "height": 800}, service_workers="block",
-                                            accept_downloads=False, locale="en-GB", timezone_id="Europe/Berlin")
+    async with nullcontext(browser) if browser else open_browser() as shared:
+        context = await shared.new_context(viewport={"width": 1100, "height": 800}, service_workers="block",
+                                           accept_downloads=False, locale="en-GB", timezone_id="Europe/Berlin")
         await context.clock.install(time=now)
         await context.route("**/*", answer)
         page = await context.new_page()
@@ -172,4 +184,4 @@ async def open_shop(shop: Path, pictures: Path, number: str = "01", now: datetim
             visit.pages.append(await page.evaluate(READ))
             yield visit
         finally:
-            await browser.close()
+            await context.close()

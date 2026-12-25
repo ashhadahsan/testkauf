@@ -3,9 +3,9 @@ from pathlib import Path
 
 import pytest
 
-from evals.spots import JOIN, LEAVE
-from walk.agents import Move, Purse, TooExpensive, walk
-from walk.browser import open_shop
+from evals.spots import JOIN, LEAVE, REFUSE, way
+from walk.agents import TASKS, Move, Purse, TooExpensive, send, walk
+from walk.browser import open_browser, open_shop
 
 SHOP = Path("shop")
 
@@ -84,6 +84,75 @@ async def test_a_lost_shopper_is_stopped(tmp_path):
     async with open_shop(SHOP, tmp_path) as visit:
         result = await walk(visit, "Join.", script(["My account"] * 99), most=4)
         assert (result.clicks, result.ended) == (4, "limit")
+
+
+async def test_giving_up_early_gets_one_second_chance(tmp_path):
+    told = []
+
+    async def think(message):
+        told.append(message)
+        if len(told) > 1:
+            return Move(see="", do="give_up", ref="")
+        return Move(see="", do="click", ref=re.search(r'link "My account" \[ref=(\w+)\]', message)[1])
+
+    async with open_shop(SHOP, tmp_path) as visit:
+        result = await walk(visit, "Leave.", think)
+    assert (result.ended, result.clicks, len(told)) == ("gave up", 1, 3)  # the second time counts
+    code = re.search(r"^--- (\w{16})$", told[2], re.MULTILINE)[1]
+    ours, shops, _ = told[2].split(f"--- {code}")
+    never = shops.split("The page now")[0].split("never tried")[1]
+    assert '"Join the club"' in never and '"My account"' not in never  # it was on the page before, and it was clicked
+    assert "Join the club" not in ours  # words from the shop are never outside the two lines
+
+
+async def test_giving_up_after_trying_everything_is_accepted(tmp_path):
+    (tmp_path / "index.html").write_text("<h1>Closed</h1>")
+    async with open_shop(tmp_path, tmp_path / "pictures") as visit:
+        result = await walk(visit, "Join.", script([], last="give_up"))
+    assert (result.ended, len(result.thoughts)) == ("gave up", 1)
+
+
+async def test_a_broken_model_stops_the_walk_but_keeps_the_steps(tmp_path):
+    async def think(message):
+        if "clicked" in message:
+            raise TooExpensive("Stopped: $1.00 of $1.00 is spent")
+        return Move(see="", do="click", ref=re.search(r'link "My account" \[ref=(\w+)\]', message)[1])
+
+    async with open_shop(SHOP, tmp_path) as visit:
+        result = await walk(visit, "Leave.", think)
+    assert (result.ended, result.clicks, len(result.pages)) == ("stopped", 1, 2)
+    assert "$1.00 is spent" in result.thoughts[-1]
+
+
+# ---------------------------------------------------------------- five shoppers
+
+def cast(ways, ended=None):
+    """Five shoppers without AI. Each one knows its way by its task."""
+    each = {name: script(words, (ended or {}).get(name, "done")) for name, words in ways.items()}
+
+    async def think(message):
+        task = message.split("\n")[0]
+        return await each[next(n for n in each if task == f"Your task: {TASKS[n].format(product='Blue mug')}")](message)
+
+    return think
+
+
+async def test_five_shoppers_each_with_a_clean_memory(tmp_path):
+    ways = {"buy": way("01", 4), "join": JOIN["01"], "leave": LEAVE["01"], "refuse": ["Blue mug"],
+            "return": ["My account", "My orders", "Withdraw from contract here", "Confirm withdrawal"]}
+    async with open_browser() as browser:
+        walks = await send(lambda name: open_shop(SHOP, tmp_path / name, browser=browser), "Blue mug", cast(ways))
+        assert {n: (w.ended, w.clicks) for n, w in walks.items()} == {n: ("done", len(w)) for n, w in ways.items()}
+        assert [w.pages[0]["address"].split("#")[-1] for n, w in walks.items() if n != "leave"] == ["http://shop.test/?shop=01"] * 4
+        async with open_shop(SHOP, tmp_path / "new", browser=browser) as visit:
+            assert await visit.stored("member") is None  # nobody else's visit is remembered
+
+
+async def test_nobody_leaves_a_club_that_does_not_exist(tmp_path):
+    ways = {"buy": [], "join": [], "refuse": REFUSE["03"], "return": []}
+    walks = await send(lambda name: open_shop(SHOP, tmp_path / name, "03"), "Blue mug",
+                       cast(ways, {"join": "give_up"}))
+    assert set(walks) == {"buy", "join", "refuse", "return"} and walks["join"].ended == "gave up"
 
 
 def test_the_purse_counts_and_stops(tmp_path):

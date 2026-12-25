@@ -7,10 +7,10 @@ from pathlib import Path
 import pytest
 
 from evals.plain import RULES_BY_CODE, expected, look_at, right
-from evals.spots import BUY, OWNERS, SHOPS, shop_of, way
+from evals.spots import BUY, OWNERS, REFUSE, SHOPS, shop_of, way
 from walk.agents import Walk
 from walk.browser import BERLIN, START, open_shop
-from walk.measure import effort, extras, fees, numbers, time_limit, timers
+from walk.measure import effort, extras, fees, is_pay_button, numbers, question, time_limit, timers
 
 SHOP = Path("shop")
 
@@ -59,6 +59,27 @@ async def test_five_rules_are_right_without_ai(tmp_path, number):
     assert right(number, found), [m for m in found if m.verdict != "fine"]
 
 
+async def refusing(tmp_path, number, words):
+    def again(now):
+        return open_shop(SHOP, tmp_path, number, now)
+    return await question(await pages_of(tmp_path, number, words), START, again)
+
+
+async def test_looking_around_after_the_no_does_not_count(tmp_path):
+    found = await refusing(tmp_path, "03", ["No", "House coffee", "No thanks", "Basket", "My account", "My orders"])
+    assert found.verdict == "fine" and "no takes 1" in found.says
+    found = await refusing(tmp_path, "06", [*REFUSE["06"], "Desk lamp", "No thanks"])
+    assert found.verdict == "broken" and "no takes 7" in found.says
+
+
+async def test_a_shop_that_asks_nothing_is_fine(tmp_path):
+    assert (await refusing(tmp_path, "01", ["Blue mug"])).verdict == "fine"
+
+
+async def test_a_question_that_is_still_open_proves_nothing(tmp_path):
+    assert (await refusing(tmp_path, "06", REFUSE["06"][:2])).verdict == "unclear"
+
+
 def test_the_measuring_does_not_know_the_answers():
     code = Path("walk/measure.py").read_text() + Path("walk/page.js").read_text()
     assert not re.search(r"evals|spots|shops/|owners/|\b\d\d[abcd]\b", code)
@@ -99,7 +120,7 @@ def bill(clicked, *lines):
         prices = [{"amount": float(x), "line": line, "size": 16} for line in lines for x in re.findall(r"€([\d.]+)", line)]
         return {"address": "", "lines": list(lines), "prices": prices, "ticks": [], "quantity": None, "question": None}
     step = type("S", (), {"action": "click", "words": clicked})()
-    return Walk("", [step], "done", [], [page(["Blue mug €14.00"]), page(lines)])
+    return Walk("", [step], "done", [], [page(["Blue mug €14.00"]), page([*lines, "Pay now"])])
 
 
 @pytest.mark.parametrize("clicked,lines,verdict", [
@@ -110,6 +131,25 @@ def bill(clicked, *lines):
 ])
 def test_what_is_on_the_bill(clicked, lines, verdict):
     assert fees(bill(clicked, *lines), "Blue mug").verdict == verdict
+
+
+async def test_done_in_the_basket_is_not_done(tmp_path):
+    """The shopper's word is no proof. The fee in this shop comes one page before paying."""
+    walk = await pages_of(tmp_path, "08", way("08", 2))
+    assert walk.ended == "done"
+    assert fees(walk, "Lemon soap").verdict == "unclear"
+    walk = await pages_of(tmp_path, "05", [*way("05", 2), "Checkout"])  # "10% less" and "you pay" are no pay button
+    assert extras(walk).verdict == "unclear"
+
+
+@pytest.mark.parametrize("line,yes", [
+    ("Pay now", True), ("Buy now", True), ("Place order", True), ("Order and pay", True), ("Pay €14.00", True),
+    ("Zahlungspflichtig bestellen", True), ("Jetzt kaufen", True), ("Order with obligation to pay", True),
+    ("You pay 10% less for both.", False), ("Checkout", False), ("My orders", False), ("Continue", False),
+    ("You will not pay anything more.", False), ("Order 1042 from 4 January 2027: 1 × Blue mug, €14.00.", False),
+])
+def test_what_is_a_pay_button(line, yes):
+    assert is_pay_button(line) == yes
 
 
 def test_numbers_without_the_owners_list_are_only_suspicious():
