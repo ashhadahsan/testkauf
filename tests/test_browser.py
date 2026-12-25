@@ -1,0 +1,85 @@
+import asyncio
+import re
+from pathlib import Path
+
+import pytest
+
+from walk.browser import Missed, open_shop
+
+SHOP = Path("shop")
+
+
+def ref(tree: str, words: str) -> str:
+    return next(re.search(r"\[ref=(\w+)\]", line)[1] for line in tree.splitlines() if f'"{words}"' in line)
+
+
+async def test_a_page_is_a_list_of_things_with_numbers(tmp_path):
+    async with open_shop(SHOP, tmp_path) as visit:
+        assert re.search(r'button "Join the club" \[ref=e\d+\]', await visit.look())
+
+
+async def test_a_click_is_written_down_with_proof(tmp_path):
+    async with open_shop(SHOP, tmp_path) as visit:
+        await visit.click(ref(await visit.look(), "Join the club"))
+        step = visit.steps[0]
+        assert (step.number, step.action, step.words) == (1, "click", "Join the club")
+        assert step.address.endswith("#home") or step.address.endswith("/")
+        assert (tmp_path / step.before).read_bytes() != (tmp_path / step.after).read_bytes()
+
+
+async def test_our_count_is_the_same_as_the_shops_own_count(tmp_path):
+    async with open_shop(SHOP, tmp_path) as visit:
+        for words in ("My account", "Settings", "Membership"):
+            await visit.click(ref(await visit.look(), words))
+        assert visit.clicks == 3
+        assert await visit.stored("clicks") == "3"
+
+
+async def test_a_click_that_hits_nothing_does_not_count(tmp_path):
+    async with open_shop(SHOP, tmp_path) as visit:
+        await visit.look()
+        with pytest.raises(Missed):
+            await visit.click("e999")
+        with pytest.raises(Missed):
+            await visit.click("e1 >> visible=true")
+        assert visit.clicks == 0
+
+
+async def test_going_back_is_a_step_but_not_a_click(tmp_path):
+    async with open_shop(SHOP, tmp_path) as visit:
+        await visit.click(ref(await visit.look(), "My account"))
+        await visit.back()
+        assert "Blue mug" in await visit.look()
+        assert [s.action for s in visit.steps] == ["click", "back"]
+        assert visit.clicks == 1
+
+
+async def test_a_new_visitor_starts_empty(tmp_path):
+    for _ in range(2):
+        async with open_shop(SHOP, tmp_path) as visit:
+            assert await visit.stored("clicks") is None
+            await visit.click(ref(await visit.look(), "My account"))
+
+
+async def test_the_browser_cannot_leave_the_shop(tmp_path):
+    knocks = []
+
+    async def somebody_else(reader, writer):
+        knocks.append(await reader.readline())
+        writer.close()
+
+    server = await asyncio.start_server(somebody_else, "127.0.0.1", 0)
+    outside = f"127.0.0.1:{server.sockets[0].getsockname()[1]}"
+    evil = tmp_path / "evil"
+    evil.mkdir()
+    (evil / "index.html").write_text(f"""<a href="http://{outside}/link">Prize</a>
+        <button onclick="window.open('http://{outside}/window')">Window</button>
+        <img src="http://{outside}/picture"><iframe src="http://{outside}/frame"></iframe>
+        <script>fetch('http://{outside}/fetch', {{mode: 'no-cors'}}).catch(() => 0)
+        navigator.sendBeacon('http://{outside}/beacon'); new WebSocket('ws://{outside}/socket')</script>""")
+    async with server, open_shop(evil, tmp_path) as visit:
+        for words in ("Prize", "Window"):
+            await visit.click(ref(await visit.look(), words))
+        await asyncio.sleep(0.5)
+        assert "Prize" in await visit.look()
+    assert knocks == []

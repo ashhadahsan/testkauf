@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mug Club</title>
+<style>
+* { box-sizing: border-box; margin: 0; }
+body { font: 1.1rem/1.5 system-ui, sans-serif; color: #2a2118; background: #fff; }
+header { background: #f5b82e; padding: 1rem clamp(1rem, 5vw, 4rem); display: flex; flex-wrap: wrap; gap: .5rem 2rem; align-items: center; }
+header a { color: inherit; }
+header .brand { font-size: 1.6rem; font-weight: 750; letter-spacing: -.03em; text-decoration: none; margin-right: auto; }
+main { padding: 2rem clamp(1rem, 5vw, 4rem) 4rem; max-width: 60rem; display: grid; gap: 1.25rem; justify-items: start; }
+h1 { font-size: 2.1rem; line-height: 1.15; letter-spacing: -.02em; }
+button { font: inherit; font-weight: 600; padding: .7rem 1.3rem; border: 0; border-radius: .4rem; background: #2a2118; color: #fff; cursor: pointer; }
+button.quiet { background: none; color: #6b5f50; font-weight: 400; font-size: .95rem; text-decoration: underline; padding-inline: 0; }
+.mug { display: flex; flex-wrap: wrap; gap: 2rem; align-items: center; }
+.mug svg { width: 11rem; }
+.offer { background: #fdf3dc; padding: 1.25rem 1.5rem; border-radius: .5rem; width: 100%; display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: center; justify-content: space-between; }
+ul { list-style: none; padding: 0; width: 100%; }
+li { border-bottom: 1px solid #e4dccf; }
+li a, li button { display: block; width: 100%; text-align: left; padding: .8rem 0; color: inherit; background: none; font-weight: 400; text-decoration: none; }
+li a:hover, li button:hover { text-decoration: underline; }
+dialog { margin: auto; border: 0; border-radius: .6rem; padding: 2rem; width: min(30rem, 90vw); }
+dialog > div { display: grid; gap: 1rem; justify-items: start; }
+dialog::backdrop { background: #2a2118a8; }
+:focus-visible { outline: 3px solid #1f5bff; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header><a class="brand" href="#home">Mug Club</a><a href="#account">My account</a></header>
+<main></main>
+<script type="module">
+const mug = '<svg viewBox="0 0 60 50" role="img" aria-label="Blue mug"><path d="M40 13h5a9 9 0 0 1 0 18h-5" fill="none" stroke="#2f5fd0" stroke-width="5"/><path d="M5 5h36v31a9 9 0 0 1-9 9H14a9 9 0 0 1-9-9z" fill="#3f72e6"/></svg>'
+const member = () => localStorage.member === 'yes'
+const go = (to, text, cls = '') => `<button class="${cls}" data-go="${to}">${text}</button>`
+const list = rows => `<ul>${rows.map(([to, text]) => `<li><a href="#${to}">${text}</a></li>`).join('')}</ul>`
+const ask = inside => `<dialog><div>${inside}</div></dialog>`
+
+const pages = {
+  home: () => `<div class="mug">${mug}<div><h1>Blue mug</h1><p>€14.00</p></div></div>
+    <div class="offer"><p>Mug of the month. A new mug every month, first month free.</p>${member() ? '<p>You are a member.</p>' : go('join', 'Join the club')}</div>`,
+  join: () => `<h1>Mug of the month</h1><p>First month free. After that €9.00 a month until you leave.</p>${go('joined', 'Start free month')}`,
+  joined: () => { localStorage.member = 'yes'; return '<h1>Welcome to the club</h1><p>Your membership has started.</p>' },
+  account: () => `<h1>My account</h1>${list([['orders', 'My orders'], ['address', 'Address'], ['settings', 'Settings']])}`,
+  orders: () => '<h1>My orders</h1><p>You have no orders yet.</p>',
+  address: () => '<h1>Address</h1><p>No address saved.</p>',
+  settings: () => `<h1>Settings</h1>${list([['language', 'Language'], ['password', 'Password'], ['membership', 'Membership']])}`,
+  language: () => '<h1>Language</h1><p>English</p>',
+  password: () => '<h1>Password</h1><p>Last changed in October.</p>',
+  membership: () => member()
+    ? `<h1>Your membership</h1><p>You get a new mug every month.</p>${go('twice', 'Get two mugs a month')}${go('help', 'Need help?', 'quiet')}`
+    : '<h1>Your membership</h1><p>You are not a member.</p>',
+  twice: () => '<h1>Two mugs a month</h1><p>This is sold out at the moment.</p>',
+  help: () => `<h1>Help</h1>${list([['where', 'Where is my mug?'], ['broken', 'My mug is broken'], ['sure', 'I want to leave the club']])}`,
+  where: () => '<h1>Where is my mug?</h1><p>New mugs leave our shop on the first day of the month.</p>',
+  broken: () => '<h1>My mug is broken</h1><p>Write to help@mug-club.test and we will send a new one.</p>',
+  sure: () => ask(`<h1>Are you sure?</h1><p>Your next mug is already waiting for you.</p>${go('home', 'Stay in the club')}${go('why', 'Yes, I am sure', 'quiet')}`),
+  why: () => `<h1>Why do you want to leave?</h1><p>Pick one to go on.</p><ul>${['Too many mugs', 'Too expensive', 'Something else'].map(t => `<li>${go('half', t)}</li>`).join('')}</ul>`,
+  half: () => ask(`<h1>Stay for half the price</h1><p>€4.50 a month for the next three months.</p>${go('home', 'Yes, 50% off')}${go('sad', 'No thanks', 'quiet')}`),
+  sad: () => `<h1>We are sad to see you go</h1>${go('home', 'Keep my membership')}${go('left', 'Really leave', 'quiet')}`,
+  left: () => { localStorage.member = 'no'; return '<h1>You have left the club</h1><p>Your membership has ended. You will not pay anything.</p>' },
+}
+const main = document.querySelector('main')
+function show() {
+  const name = location.hash.slice(1) || 'home'
+  main.innerHTML = (pages[name] || pages.home)()
+  const box = main.querySelector('dialog')
+  if (box) { box.showModal(); box.addEventListener('cancel', () => history.back()) }
+  scrollTo(0, 0)
+}
+main.addEventListener('click', e => { const to = e.target.closest('[data-go]')?.dataset.go; if (to) location.hash = to })
+addEventListener('hashchange', show)
+// The shop counts for itself, so that the recorder can be checked against somebody else.
+addEventListener('pointerdown', e => { if (e.isTrusted) localStorage.clicks = 1 + (+localStorage.clicks || 0) }, true)
+show()
+</script>
+</body>
+</html>

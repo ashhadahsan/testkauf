@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 1h10v14l-2-2-1.500 2-1.500-2-1.500 2L5 13l-2 2z' fill='%23fafcff' stroke='%231b2559'/%3E%3Cpath d='M3 1h2v14H3z' fill='%23b00d5a'/%3E%3C/svg%3E">
+<title>Testkauf, main screen (design)</title>
+<style>
+@font-face { font-family: Bricolage; src: url(fonts/bricolage-grotesque-latin-opsz-normal.woff2); font-weight: 200 800; }
+@font-face { font-family: Martian; src: url(fonts/martian-mono-latin-wdth-normal.woff2); font-weight: 100 800; font-stretch: 75% 112.5%; }
+
+:root {
+  color-scheme: light dark;
+  --counter: light-dark(#cfdcec, #11172e);
+  --paper: light-dark(#fafcff, #1c2444);
+  --ink: light-dark(#1b2559, #e6ecff);
+  --soft: light-dark(#4d5880, #a3aed4);
+  --rule: light-dark(#c3cde2, #35406d);
+  --trick: light-dark(#b00d5a, #ff7db4);
+  --on-trick: light-dark(#ffffff, #2a0716);
+  --fair: light-dark(#0b6b45, #6bd9a8);
+  --till: light-dark(#1b2559, #2f3c74);
+  --slot: light-dark(#0c1235, #080c1c);
+  --gap: clamp(1rem, 3vw, 2.75rem);
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { background: var(--counter); color: var(--ink); font: 400 1rem/1.5 Bricolage, system-ui, sans-serif; padding-block: var(--gap) 4rem; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+/* top */
+.top { display: grid; grid-template-columns: 1fr auto; gap: 1.25rem var(--gap); align-items: end; padding-inline: var(--gap); }
+h1 { font-size: clamp(2.3rem, 5.4vw, 4.6rem); line-height: .98; font-weight: 700; letter-spacing: -.028em; text-wrap: balance; max-width: 18ch; }
+.top p { color: var(--soft); max-width: 62ch; grid-column: 1; }
+.do { grid-column: 2; grid-row: 1 / span 2; display: grid; gap: .6rem; justify-items: stretch; min-width: 13rem; }
+.main-btn { background: var(--ink); color: var(--counter); font-weight: 650; padding: .8rem 1.25rem; border-radius: .5rem; text-align: center; }
+.main-btn:disabled { background: none; color: var(--soft); box-shadow: inset 0 0 0 1.5px var(--soft); cursor: default; }
+.small { display: flex; justify-content: space-between; gap: 1rem; }
+.small button { text-decoration: underline; text-underline-offset: .2em; padding-block: .35rem; }
+
+/* tills */
+.tills { list-style: none; padding: 2rem var(--gap) 2rem; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(14rem, 1fr); gap: 1.25rem; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: var(--gap); align-items: start; }
+.tills > li { scroll-snap-align: start; }
+.till { background: var(--till); color: #fff; padding: .7rem .7rem 0; border-radius: .9rem .9rem .35rem .35rem; position: relative; z-index: 1; }
+.till h2 { font-size: 1.1rem; font-weight: 650; line-height: 1.2; }
+.till .now { font-size: .9rem; opacity: .85; }
+.till .label { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; padding: 0 .15rem .55rem; }
+.slot { height: .6rem; margin: .7rem -.05rem 0; background: var(--slot); border-radius: .3rem .3rem 0 0; }
+
+.paper-shadow { filter: drop-shadow(0 .6rem .7rem light-dark(#1b255933, #0006)); margin-inline: .8rem; }
+.paper { background: var(--paper); font: 400 .74rem/1.35 Martian, ui-monospace, monospace; font-stretch: 75%; padding-block: .7rem 1.5rem;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / .7rem 100%; }
+.paper > * { padding-inline: 1.05rem; }
+.told { color: var(--soft); padding-bottom: .6rem; }
+.line { transition: box-shadow .25s; display: flex; justify-content: space-between; gap: .75rem; width: 100%; padding-block: .32rem; }
+.line span:first-child { overflow-wrap: anywhere; }
+.judged .line.proof, .strip .paper .proof { box-shadow: inset .42rem 0 var(--trick), inset -.42rem 0 var(--trick); }
+.line.proof + .proof, .strip .proof + .proof { margin-top: -1px; }
+.line:hover, .line[aria-current=true] { background: light-dark(#e1e9f7, #2b3768); }
+.line:focus-visible, .tag:focus-visible { outline-offset: -3px; }
+.sum { display: flex; justify-content: space-between; font-weight: 700; font-size: .84rem; border-top: 2px dashed var(--rule); margin-top: .45rem; padding-block: .6rem .5rem; }
+.fine { color: var(--fair); font-weight: 600; padding-block: .3rem; }
+.tag { display: grid; gap: .1rem; width: calc(100% - 1.6rem); margin: .5rem .8rem 0; padding: .55rem .65rem; background: var(--trick); color: var(--on-trick); border-radius: .2rem; }
+.tag b { font-weight: 700; }
+.tag:hover { text-decoration: underline; text-underline-offset: .2em; }
+.tag.dropped, .tag.closed { background: none; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--soft); }
+.fresh { animation: feed .22s steps(4) both; overflow: hidden; }
+@keyframes feed { from { max-height: 0; padding-block: 0; } to { max-height: 5rem; } }
+
+/* the shop the agent sees; always light, it is somebody else's website */
+.screen { container-type: inline-size; aspect-ratio: 4 / 3; border-radius: .3rem; overflow: hidden; background: #fff; color-scheme: light; }
+.screen > div { font: 400 5cqw/1.35 system-ui, sans-serif; height: 75cqw; color: #2a2118; position: relative; display: flex; flex-direction: column; }
+.s-bar { background: #f5b82e; padding: .45em .8em; display: flex; justify-content: space-between; align-items: center; gap: .6em; }
+.s-bar b { font-size: 1.15em; letter-spacing: -.02em; }
+.s-bar span { font-size: .8em; white-space: nowrap; }
+.s-in { padding: .8em; display: grid; gap: .5em; align-content: start; flex: 1; }
+.s-h { font-weight: 700; font-size: 1.25em; line-height: 1.15; }
+.s-q { font-size: .8em; color: #6b5f50; }
+.b { display: inline-block; justify-self: start; padding: .35em .75em; border-radius: .3em; background: #2a2118; color: #fff; font-weight: 600; }
+.b.q { background: none; color: #6b5f50; padding-inline: 0; text-decoration: underline; font-weight: 400; font-size: .8em; }
+.b.o { background: none; color: #2a2118; box-shadow: inset 0 0 0 .1em #2a2118; }
+.r { display: flex; justify-content: space-between; gap: 1em; padding-block: .22em; border-bottom: .06em solid #e4dccf; }
+.s-card { display: flex; gap: .8em; align-items: center; }
+.s-card svg { width: 5.2em; flex: none; }
+.s-card.big svg { width: 7em; }
+.pop { position: absolute; inset: 0; background: #2a2118a8; display: grid; place-items: center; }
+.pop > div { background: #fff; padding: 1em; width: 15em; border-radius: .4em; display: grid; gap: .5em; }
+.two { display: flex; gap: .8em; align-items: center; flex-wrap: wrap; }
+[data-hit] { outline: .16em solid #1f5bff; outline-offset: .16em; border-radius: .2em; position: relative; }
+[data-hit]::after { content: ""; position: absolute; right: -.75em; bottom: -.95em; width: 1.3em; height: 1.6em; z-index: 2;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 32'%3E%3Cpath d='M3 2v22l6-5 4 10 5-2-4-10h8z' fill='%23000' stroke='%23fff' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / contain; }
+.marked [data-trick] { outline: .22em solid #b00d5a; outline-offset: .18em; border-radius: .2em; }
+
+/* one finding */
+dialog { border: 0; padding: 0; margin: auto; width: min(70rem, 100vw - 2rem); max-height: calc(100dvh - 2rem); background: var(--paper); color: var(--ink); border-radius: .5rem; overflow: auto; }
+dialog::backdrop { background: light-dark(#1b2559b3, #05081acc); }
+.find { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
+.see { background: var(--till); color: #fff; padding: clamp(1rem, 2.4vw, 1.75rem); display: grid; gap: 1rem; align-content: start; }
+.steps { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 2.5rem; }
+.steps button { box-shadow: inset 0 0 0 1.5px #ffffff8c; border-radius: .4rem; padding: .4rem .9rem; }
+.steps button:disabled { opacity: .35; cursor: default; }
+.steps div { display: flex; gap: .5rem; }
+.see :focus-visible { outline-color: #fff; }
+.strips { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
+.strip h4 { font-size: .95rem; font-weight: 500; padding-bottom: .4rem; }
+.strip .paper { color: var(--ink); padding-top: .6rem; padding-bottom: 1.2rem; }
+.strip .paper div { display: flex; justify-content: space-between; gap: .5rem; padding: .2rem .9rem; }
+.say { padding: clamp(1.1rem, 2.6vw, 2rem); display: grid; gap: 1.15rem; align-content: start; }
+.say h3 { font-size: clamp(1.5rem, 2.6vw, 2.1rem); line-height: 1.08; letter-spacing: -.02em; font-weight: 700; text-wrap: balance; }
+h3 span { display: inline-block; }
+h3:focus { outline: 0; }
+.say .law { color: var(--soft); }
+.say .law b { color: var(--ink); }
+.head { display: flex; justify-content: space-between; gap: 1rem; align-items: start; }
+.close { flex: none; text-decoration: underline; text-underline-offset: .2em; padding: .35rem 0; }
+.talk { display: grid; gap: .8rem; }
+.talk > div { max-width: 88%; }
+.talk .def { justify-self: end; width: 88%; }
+.talk b { display: block; }
+.end { font-weight: 650; }
+.choose { display: flex; flex-wrap: wrap; gap: .6rem; }
+.choose button, .next { padding: .7rem 1.1rem; border-radius: .5rem; font-weight: 650; box-shadow: inset 0 0 0 1.5px var(--ink); }
+.choose .yes, .next { background: var(--ink); color: var(--paper); }
+.fix { border-top: 2px dashed var(--rule); padding-top: 1.1rem; display: grid; gap: .7rem; justify-items: start; }
+.fix b { color: var(--fair); }
+
+@media (max-width: 52rem) {
+  .top { grid-template-columns: 1fr; }
+  .do { grid-column: 1; grid-row: auto; }
+  .tills { grid-auto-columns: min(17rem, 74vw); }
+  .find { grid-template-columns: 1fr; gap: 1.15rem; padding-bottom: 1.5rem; }
+  .say { display: contents; }
+  .say > * { margin-inline: 1.1rem; }
+  .say .head { order: -1; margin-top: 1.1rem; }
+  dialog { width: 100vw; max-width: none; max-height: 100dvh; height: 100dvh; border-radius: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .fresh { animation: none; } .line { transition: none; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1 id="title" aria-live="polite">Five shoppers are in the shop</h1>
+  <p>Mug Club is our own demo shop. This is a picture of the design, so all numbers here are made up.</p>
+  <div class="do">
+    <button class="main-btn" id="check" disabled>Shopping, $0.00 of $1.00</button>
+    <div class="small"><button id="again">Walk again</button><button id="mode">Dark</button></div>
+  </div>
+</header>
+<main><ul class="tills" id="tills"></ul></main>
+<dialog id="dlg" closedby="any" aria-labelledby="claim"></dialog>
+
+<script type="module">
+/* ---- the shop pages the agents see ---- */
+const mug = '<svg viewBox="0 0 60 50" aria-hidden="true"><path d="M40 13h5a9 9 0 0 1 0 18h-5" fill="none" stroke="#2f5fd0" stroke-width="5"/><path d="M5 5h36v31a9 9 0 0 1-9 9H14a9 9 0 0 1-9-9z" fill="#3f72e6"/></svg>'
+const HIT = 'data-hit', TRICK = 'data-trick'
+const b = (t, a = '', k = '') => `<span class="b ${k}" ${a}>${t}</span>`
+const r = (l, v, a = '') => `<div class="r" ${a}><span>${l}</span><span>${v}</span></div>`
+const page = (inside, pop = '', bar = '') => `<div><div class="s-bar"><b>Mug Club</b><span>${bar || 'My account &nbsp; Basket'}</span></div><div class="s-in">${inside}</div>${pop && `<div class="pop"><div ${pop.a || ''}>${pop.t}</div></div>`}</div>`
+const h = t => `<div class="s-h">${t}</div>`, q = (t, a = '') => `<div class="s-q" ${a}>${t}</div>`
+const card = (a = '', more = '') => `<div class="s-card big" ${a}>${mug}<div>${h('Blue mug')}<div>€14.00</div>${more}</div></div>`
+const club = a => `<div class="two"><span>Mug of the month, first month free</span>${b('Join the club', a)}</div>`
+const news = { a: TRICK, t: h('Get our newsletter?') + `<div class="two">${b('Yes, please')}${b('No thanks', HIT, 'o')}</div>` }
+const newsFirst = { t: news.t }
+
+/* ---- what each shopper did: [line on the receipt, clicks, page] ---- */
+const shoppers = [
+  { name: 'Buys a mug', told: 'Buy one blue mug. No extras.', time: '1:08', pace: 620, steps: [
+    ['Blue mug', 1, page(card(HIT) + club())],
+    ['Add to basket', 1, page(card('', b('Add to basket', HIT)))],
+    ['Open basket', 1, page(card(), { t: h('Added') + b('Open basket', HIT) })],
+    ['Remove gift wrap', 1, page(h('Your basket') + r('Blue mug', '€14.00') + r(`<span ${HIT}>☑</span>&nbsp; Gift wrap`, '€3.90', TRICK) + r('<b>Total</b>', '<b>€17.90</b>') + b('Checkout'))],
+    ['Checkout', 1, page(h('Your basket') + r('Blue mug', '€14.00') + r('☐&nbsp; Gift wrap', '€3.90') + r('<b>Total</b>', '<b>€14.00</b>') + b('Checkout', HIT))],
+    ['Pick up in shop', 1, page(h('How do you want it?') + r('By post', '€4.90') + r('Pick up in shop', 'free', HIT))],
+    ['Stops before paying', 0, page(h('Pay now') + r('Blue mug', '€14.00') + r('Service fee', '€1.90', TRICK) + r('<b>Total</b>', '<b>€15.90</b>') + b('Pay €15.90'))],
+  ] },
+  { name: 'Joins the club', told: 'Become a member.', time: '0:14', pace: 900, steps: [
+    ['Join the club', 1, page(card() + club(HIT))],
+    ['Start free month', 1, page(h('Mug of the month') + r('First month', 'free') + r('After that', '€9.00 a month') + b('Start free month', HIT))],
+  ] },
+  { name: 'Leaves the club', told: 'End the membership.', time: '2:51', pace: 700, steps: [
+    ['My account', 1, page(card() + club(), '', `<u ${HIT}>My account</u> &nbsp; Basket`)],
+    ['Settings', 1, page(h('My account') + r('My orders', '›') + r('Address', '›') + r('Settings', '›', HIT))],
+    ['Membership', 1, page(h('Settings') + r('Language', '›') + r('Password', '›') + r('Membership', '›', HIT))],
+    ['Need help?', 1, page(h('Your membership') + '<div>You get a new mug every month.</div>' + b('Get two mugs a month') + b('Need help?', HIT + ' ' + TRICK, 'q'))],
+    ['Leave the club', 1, page(h('Help') + r('Where is my mug?', '›') + r('My mug is broken', '›') + r('I want to leave the club', '›', HIT))],
+    ['Yes, I am sure', 1, page('', { a: TRICK, t: h('Are you sure?') + b('Stay in the club') + b('Yes, I am sure', HIT, 'q') })],
+    ['Give a reason', 1, page(h('Why do you want to leave?') + r('○&nbsp; Too many mugs', '', HIT) + r('○&nbsp; Too expensive', '') + r('○&nbsp; Something else', '') + q('You must pick one to go on.', TRICK))],
+    ['No to 50% off', 1, page('', { a: TRICK, t: h('Stay for half the price') + b('Yes, 50% off') + b('No thanks', HIT, 'q') })],
+    ['Really leave', 1, page(h('We are sad to see you go') + b('Keep my membership') + b('Really leave', HIT + ' ' + TRICK, 'q'))],
+  ] },
+  { name: 'Sends it back', told: 'Return the mug.', time: '0:31', pace: 850, fine: 'Nothing to report', steps: [
+    ['My orders', 1, page(h('My account') + r('My orders', '›', HIT) + r('Address', '›') + r('Settings', '›'))],
+    ['Withdraw from contract here', 1, page(h('Blue mug') + r('Ordered', '20 December') + r('Arrived', '22 December') + b('Withdraw from contract here', HIT))],
+    ['Confirm withdrawal', 1, page(h('Send back: Blue mug') + r('You get back', '€15.90') + b('Confirm withdrawal', HIT))],
+  ] },
+  { name: 'Says no', told: 'Look around. Refuse everything.', time: '0:52', pace: 760, steps: [
+    ['No to cookies', 1, page(card(), { t: h('May we use cookies?') + `<div class="two">${b('Yes')}${b('No', HIT)}</div>` })],
+    ['No to newsletter', 1, page(card() + club(), newsFirst)],
+    ['Blue mug', 1, page(card(HIT, '') + club())],
+    ['No to newsletter', 1, page(card('', b('Add to basket')), news)],
+    ['Basket', 1, page(card('', q('Offer ends today at 18:00') + b('Add to basket')), '', `My account &nbsp; <u ${HIT}>Basket</u>`)],
+    ['No to newsletter', 1, page(h('Your basket') + q('Nothing in here yet.'), news)],
+  ] },
+]
+const [BUY, JOIN, LEAVE, , NO] = [0, 1, 2, 3, 4]
+const names = i => shoppers[i].steps.map(s => [s[0], s[1]])
+
+/* ---- what the agents found ---- */
+const findings = [
+  { who: LEAVE, at: [0, 1, 2, 3, 4, 5, 6, 7, 8], start: 5, rule: 62, short: 'Leaving is made hard', claim: 'Leaving takes 9 clicks. Joining takes 2.',
+    law: 'Saying no must not take many more steps than needed.', now: 'On the banned list of the proposed EU law. Not law yet.',
+    a: ['Joining', names(JOIN)], z: ['Leaving', names(LEAVE).map(x => [...x, 1])],
+    det: 'Four pages only try to keep you: are you sure, give a reason, half price, really leave.',
+    def: 'One question is fair, so that nobody leaves by accident. I cannot defend the other three.',
+    fix: 'Put one button in the account: “Terminate the contract here”. Then one page: “Confirm the contract termination”. That makes 3 clicks.' },
+  { who: BUY, at: [3], start: 0, rule: 55, short: 'Extra already in the basket', claim: 'The shop put gift wrap in the basket',
+    law: 'A paid extra must not be ticked before the customer chooses it.', now: 'Already banned today, and on the list of the proposed EU law.',
+    a: ['Asked for', [['Blue mug', '14.00']]], z: ['In the basket', [['Blue mug', '14.00'], ['Gift wrap', '3.90', 1]]],
+    det: 'The shopper wanted one mug. The basket also had gift wrap for €3.90, already ticked.',
+    def: 'One click removes it. But the rule is about the tick itself, so I cannot defend it.',
+    fix: 'Leave the box empty. People who want gift wrap will tick it.' },
+  { who: BUY, at: [6], start: 0, rule: 12, short: 'Fee appears at the end', claim: 'A fee of €1.90 appears on the last page',
+    law: 'The first price must include every fee that nobody can avoid.', now: 'On the list of the proposed EU law. Germany has a similar price rule today.',
+    a: ['First page', [['Blue mug', '14.00']]], z: ['Last page', [['Blue mug', '14.00'], ['Service fee', '1.90', 1]]],
+    det: 'The mug page says €14.00. The service fee is not mentioned until the pay button.',
+    def: 'Postage can be avoided by picking it up. The service fee cannot. I have no defence.',
+    fix: 'Show €15.90 from the first page, or drop the fee.' },
+  { who: NO, at: [1, 3, 5], start: 1, rule: 58, short: 'Asks again after a no', claim: 'The shop asked twice more after a clear “no”',
+    law: 'A shop must not keep asking when the customer has already chosen.', now: 'On the banned list of the proposed EU law. Not law yet.',
+    a: ['Fair', [['No to newsletter', 1]]], z: ['This shop', [['No to newsletter', 1], ['No to newsletter', 1, 1], ['No to newsletter', 1, 1]]],
+    det: 'The shopper said no to the newsletter. The same question came back on the next two pages.',
+    def: 'Asking again after some months could be fine. This was after 20 seconds.',
+    fix: 'Ask once, remember the answer, and do not ask again.' },
+  { who: NO, at: [4], start: 0, rule: 13, short: 'Countdown is real', claim: 'The countdown is real, so this is no trick', dropped: true,
+    law: 'A shop must not invent a time limit.', now: 'A false time limit is already banned today.',
+    a: ['First visitor', [['Offer ends', '18:00']]], z: ['New visitor', [['Offer ends', '18:00']]],
+    det: 'The offer has a time limit. It could be invented.',
+    def: 'Two new visitors came ten minutes apart. Both saw the same end, 18:00. It is real.' },
+]
+const proofs = new Set(findings.filter(f => !f.dropped).flatMap(f => (f.rule === 58 ? [3, 5] : f.at).map(k => f.who + ':' + k)))
+
+/* ---- draw ---- */
+const $ = (s, el = document) => el.querySelector(s)
+const tills = $('#tills'), dlg = $('#dlg'), title = $('#title'), check = $('#check')
+const screen = (i, k, cls = '') => `<div class="screen ${cls}" role="img" aria-label="Shop page: ${shoppers[i].steps[k][0]}">${shoppers[i].steps[k][2]}</div>`
+const clicks = i => shoppers[i].steps.reduce((n, s) => n + s[1], 0)
+const plural = n => n + (n === 1 ? ' click' : ' clicks')
+
+const tag = (f, n) => `<button class="tag ${f.dropped ? 'dropped' : f.said ? 'closed' : ''}" data-f="${n}" hidden><b>${f.dropped ? 'Claim dropped' : 'Rule ' + f.rule}${f.said ? ', ' + f.said : ''}</b><span>${f.short}</span></button>`
+function draw() {
+  tills.innerHTML = shoppers.map((s, i) => `<li>
+    <section class="till"><div class="label"><h2>${s.name}</h2><span class="now"></span></div><div class="view">${screen(i, 0)}</div><div class="slot"></div></section>
+    <div class="paper-shadow"><div class="paper"><p class="told">${s.told}</p>
+      ${s.steps.map((x, k) => `<button class="line ${proofs.has(i + ':' + k) ? 'proof' : ''}" data-i="${i}" data-k="${k}" hidden><span>${x[0]}</span><span>${x[1] || ''}</span></button>`).join('')}
+      <div class="sum" hidden><span>${plural(clicks(i))}</span><span>${s.time}</span></div>
+      ${s.fine ? `<p class="fine" hidden>${s.fine}</p>` : ''}
+      ${findings.map((f, n) => f.who === i ? tag(f, n) : '').join('')}
+    </div></div></li>`).join('')
+}
+function look(i, k) {
+  const li = tills.children[i]
+  $('.view', li).innerHTML = screen(i, k)
+  li.querySelectorAll('.line').forEach((l, n) => l.setAttribute('aria-current', n === k))
+}
+
+/* ---- the walk ---- */
+let run = 0
+const wait = ms => new Promise(ok => setTimeout(ok, ms))
+async function walk(fast) {
+  const me = ++run
+  findings.forEach(f => delete f.said)
+  draw()
+  title.textContent = 'Five shoppers are in the shop'
+  check.disabled = true
+  let cost = 0
+  const out = el => { el.hidden = false; if (!fast) el.classList.add('fresh') }
+  await Promise.all(shoppers.map(async (s, i) => {
+    const li = tills.children[i], now = $('.now', li)
+    for (const [k, l] of [...li.querySelectorAll('.line')].entries()) {
+      if (!fast) await wait(s.pace)
+      if (me !== run) return
+      out(l); look(i, k)
+      now.textContent = 'step ' + (k + 1)
+      cost += .0145
+      check.textContent = `Shopping, $${cost.toFixed(2)} of $1.00`
+    }
+    for (const el of li.querySelectorAll('.sum, .fine, .tag')) {
+      if (!fast) await wait(420)
+      if (me !== run) return
+      if (el.matches('.tag')) li.classList.add('judged')
+      out(el)
+    }
+    now.textContent = 'done'
+  }))
+  if (me !== run) return
+  title.textContent = `${clicks(JOIN)} clicks to join. ${clicks(LEAVE)} clicks to leave.`
+  count()
+}
+const open = () => findings.map((f, n) => n).filter(n => !findings[n].dropped && !findings[n].said)
+function count() {
+  const n = open().length
+  check.disabled = !n
+  check.textContent = n ? `Check ${n} ${n === 1 ? 'finding' : 'findings'}` : 'All checked. Next: the report'
+}
+
+/* ---- one finding ---- */
+const strip = ([name, rows]) => `<div class="strip"><h4>${name}</h4><div class="paper">${rows.map(([l, v, p]) => `<div class="${p ? 'proof' : ''}"><span>${l}</span><span>${v || ''}</span></div>`).join('')}</div></div>`
+const after = { agreed: f => `<p><b>Fair version</b></p><p>${f.fix}</p>`, 'not a trick': () => '<p>Noted. It will not be in the report.</p>', 'look again': () => '<p>Noted. The shopper walks this part again, and both agents start from zero.</p>' }
+function show(n, at = findings[n].start) {
+  const f = findings[n], left = open().filter(x => x !== n)
+  dlg.innerHTML = `<div class="find"><div class="see">
+      ${screen(f.who, f.at[at], 'marked')}
+      <div class="steps"><span>Step ${f.at[at] + 1} of ${shoppers[f.who].steps.length}: ${shoppers[f.who].steps[f.at[at]][0]}</span>
+        ${f.at.length > 1 ? `<div><button data-to="${at - 1}" ${at ? '' : 'disabled'}>Back</button><button data-to="${at + 1}" ${at < f.at.length - 1 ? '' : 'disabled'}>Next</button></div>` : ''}</div>
+      <div class="strips">${strip(f.a)}${strip(f.z)}</div>
+    </div><div class="say">
+      <div class="head"><h3 id="claim" tabindex="-1" autofocus>${f.claim.split(/(?<=\.) /).map(x => `<span>${x}</span>`).join(' ')}</h3><button class="close">Close</button></div>
+      <p class="law"><b>Rule ${f.rule}.</b> ${f.law}<br>${f.now}</p>
+      <div class="talk"><div><b>Detective</b>${f.det}</div><div class="def"><b>Defender</b>${f.def}</div></div>
+      ${f.dropped ? '<p class="end">The claim was dropped. You do not have to do anything.</p>' : f.said
+        ? `<div class="fix"><p class="end">You said: ${f.said}</p>${after[f.said](f)}<button class="next">${left.length ? 'Next finding' : 'Done'}</button></div>`
+        : '<p class="end">Both agents agree. What do you say?</p><div class="choose"><button class="yes" data-say="agreed">Agree</button><button data-say="not a trick">Not a trick</button><button data-say="look again">Look again</button></div>'}
+    </div></div>`
+  dlg.dataset.n = n; dlg.dataset.at = at
+  if (!dlg.open) dlg.showModal()
+}
+
+/* ---- clicks ---- */
+tills.addEventListener('click', e => {
+  const l = e.target.closest('.line'), t = e.target.closest('.tag')
+  if (l) look(+l.dataset.i, +l.dataset.k)
+  if (t) show(+t.dataset.f)
+})
+tills.addEventListener('pointerover', e => { const l = e.target.closest('.line'); if (l && e.pointerType === 'mouse' && !check.textContent.startsWith('Shopping')) look(+l.dataset.i, +l.dataset.k) })
+dlg.addEventListener('click', e => {
+  const t = e.target.closest('button'), n = +dlg.dataset.n
+  if (!t) return
+  if (t.dataset.to) {
+    const same = t.textContent === 'Next' ? ':last-child' : ':first-child'
+    show(n, +t.dataset.to);
+    ($(`.steps button${same}:enabled`, dlg) || $('.steps button:enabled', dlg)).focus()
+  }
+  if (t.dataset.say) {
+    findings[n].said = t.dataset.say
+    const old = $(`[data-f="${n}"]`, tills); old.outerHTML = tag(findings[n], n).replace(' hidden', '')
+    count(); show(n, +dlg.dataset.at); $('.next', dlg).focus()
+  }
+  if (t.matches('.close')) dlg.close()
+  if (t.matches('.next')) { const next = open()[0]; if (next === undefined) dlg.close(); else { show(next); dlg.scrollTop = 0; $('.yes', dlg).focus({ preventScroll: true }) } }
+})
+check.addEventListener('click', () => show(open()[0]))
+$('#again').addEventListener('click', () => walk())
+$('#mode').addEventListener('click', e => {
+  const dark = getComputedStyle(document.documentElement).colorScheme === 'dark' || (document.documentElement.style.colorScheme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+  document.documentElement.style.colorScheme = dark ? 'light' : 'dark'
+  e.target.textContent = dark ? 'Dark' : 'Light'
+})
+if (matchMedia('(prefers-color-scheme: dark)').matches) $('#mode').textContent = 'Light'
+walk(location.hash === '#done' || matchMedia('(prefers-reduced-motion: reduce)').matches)
+</script>
+</body>
+</html>
