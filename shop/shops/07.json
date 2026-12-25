@@ -1,0 +1,32 @@
+{
+  "name": "Dice Tower",
+  "line": "Games for long evenings",
+  "product": "Castle game",
+  "price": 34.0,
+  "later": 39.0,
+  "art": "castle",
+  "about": "2 to 4 players, 45 minutes, from 8 years.",
+  "club": "A new game every month",
+  "spots": [
+    "13c",
+    "23b",
+    "24c",
+    "54b",
+    "57a",
+    "58a"
+  ],
+  "look": {
+    "layout": "split",
+    "bg": "#f0eafb",
+    "ink": "#2b1656",
+    "pale": "#b9abd4",
+    "head": "#4b2496",
+    "onhead": "#ffffff",
+    "act": "#4b2496",
+    "onact": "#ffffff",
+    "panel": "#d9cbf6",
+    "font": "'Avenir Next', Avenir, sans-serif",
+    "title": "'American Typewriter', 'Courier New', serif",
+    "radius": ".3rem"
+  }
+}

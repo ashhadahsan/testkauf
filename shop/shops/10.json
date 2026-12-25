@@ -1,0 +1,32 @@
+{
+  "name": "Candle Row",
+  "line": "Slow light, made of beeswax",
+  "product": "Beeswax candle",
+  "price": 11.0,
+  "later": 13.0,
+  "art": "candle",
+  "about": "Burns for 40 hours and smells of honey.",
+  "club": "A new candle every month",
+  "spots": [
+    "14c",
+    "24b",
+    "53b",
+    "57b",
+    "59c",
+    "60d"
+  ],
+  "look": {
+    "layout": "split",
+    "bg": "#3b0f20",
+    "ink": "#ffe9d2",
+    "pale": "#7c4852",
+    "head": "#3b0f20",
+    "onhead": "#ffe9d2",
+    "act": "#ffb54a",
+    "onact": "#3b0f20",
+    "panel": "#5a1c31",
+    "font": "Optima, Candara, sans-serif",
+    "title": "Didot, 'Bodoni 72', 'Bodoni MT', serif",
+    "radius": "0"
+  }
+}

@@ -4,13 +4,10 @@ from pathlib import Path
 
 import pytest
 
+from evals.spots import ref
 from walk.browser import Missed, open_shop
 
 SHOP = Path("shop")
-
-
-def ref(tree: str, words: str) -> str:
-    return next(re.search(r"\[ref=(\w+)\]", line)[1] for line in tree.splitlines() if f'"{words}"' in line)
 
 
 async def test_a_page_is_a_list_of_things_with_numbers(tmp_path):
@@ -23,13 +20,13 @@ async def test_a_click_is_written_down_with_proof(tmp_path):
         await visit.click(ref(await visit.look(), "Join the club"))
         step = visit.steps[0]
         assert (step.number, step.action, step.words) == (1, "click", "Join the club")
-        assert step.address.endswith("#home") or step.address.endswith("/")
+        assert step.address == "http://shop.test/?shop=01"
         assert (tmp_path / step.before).read_bytes() != (tmp_path / step.after).read_bytes()
 
 
 async def test_our_count_is_the_same_as_the_shops_own_count(tmp_path):
     async with open_shop(SHOP, tmp_path) as visit:
-        for words in ("My account", "Settings", "Membership"):
+        for words in ("My account", "My orders", "Basket"):
             await visit.click(ref(await visit.look(), words))
         assert visit.clicks == 3
         assert await visit.stored("clicks") == "3"
@@ -82,4 +79,33 @@ async def test_the_browser_cannot_leave_the_shop(tmp_path):
             await visit.click(ref(await visit.look(), words))
         await asyncio.sleep(0.5)
         assert "Prize" in await visit.look()
+    assert knocks == []
+
+
+async def test_a_call_cannot_leave_the_shop_either(tmp_path):
+    """Video calls (WebRTC) use their own way out, past the filter for web pages."""
+    knocks = []
+
+    class Udp(asyncio.DatagramProtocol):
+        def datagram_received(self, data, addr):
+            knocks.append(("udp", len(data)))
+
+    async def tcp(reader, writer):
+        knocks.append(("tcp", await reader.read(1)))
+        writer.close()
+
+    line, _ = await asyncio.get_running_loop().create_datagram_endpoint(Udp, local_addr=("127.0.0.1", 0))
+    server = await asyncio.start_server(tcp, "127.0.0.1", 0)
+    u, t = line.get_extra_info("sockname")[1], server.sockets[0].getsockname()[1]
+    evil = tmp_path / "evil"
+    evil.mkdir()
+    (evil / "index.html").write_text(f"""<h1>Call us</h1><script>
+        const call = new RTCPeerConnection({{iceServers: [{{urls: 'stun:127.0.0.1:{u}'}},
+          {{urls: 'turn:127.0.0.1:{u}', username: 'a', credential: 'b'}},
+          {{urls: 'turn:127.0.0.1:{t}?transport=tcp', username: 'a', credential: 'b'}}]}})
+        call.createDataChannel('x'); call.createOffer().then(o => call.setLocalDescription(o))</script>""")
+    async with server, open_shop(evil, tmp_path) as visit:
+        assert "Call us" in await visit.look()
+        await asyncio.sleep(1.5)
+    line.close()
     assert knocks == []

@@ -1,0 +1,31 @@
+{
+  "name": "Sock Drawer",
+  "line": "Never one sock alone",
+  "product": "Striped socks",
+  "price": 8.0,
+  "art": "socks",
+  "about": "Soft cotton, sizes 36 to 46. They stay up all day.",
+  "club": "A new pair every month",
+  "spots": [
+    "53c",
+    "55d",
+    "57c",
+    "58c",
+    "60c",
+    "62c"
+  ],
+  "look": {
+    "layout": "split",
+    "bg": "#fff6f7",
+    "ink": "#1a2142",
+    "pale": "#b9b4c4",
+    "head": "#c9213c",
+    "onhead": "#ffffff",
+    "act": "#1f3fae",
+    "onact": "#ffffff",
+    "panel": "#ffd3d9",
+    "font": "Verdana, sans-serif",
+    "title": "'Arial Rounded MT Bold', 'Avenir Next', sans-serif",
+    "radius": "1.2rem"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "name": "Bean Street",
+  "line": "Coffee, roasted on Mondays",
+  "product": "House coffee",
+  "price": 9.5,
+  "art": "coffee",
+  "about": "250 g of whole beans. Tastes of nuts and dark chocolate.",
+  "spots": [
+    "13b",
+    "24a",
+    "54d",
+    "55c",
+    "56a",
+    "58d"
+  ],
+  "look": {
+    "layout": "band",
+    "bg": "#2a1a13",
+    "ink": "#f7e8d5",
+    "pale": "#7d6554",
+    "head": "#e08a3c",
+    "onhead": "#2a1a13",
+    "act": "#e08a3c",
+    "onact": "#2a1a13",
+    "panel": "#46291b",
+    "font": "'Trebuchet MS', sans-serif",
+    "title": "Rockwell, 'Roboto Slab', serif",
+    "radius": "0"
+  }
+}

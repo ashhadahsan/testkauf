@@ -1,0 +1,31 @@
+{
+  "name": "Leaf & Pot",
+  "line": "Green things that are hard to kill",
+  "product": "Small fern",
+  "price": 12.0,
+  "art": "fern",
+  "about": "Likes shade and water twice a week. Comes with its pot.",
+  "club": "A new plant every month",
+  "spots": [
+    "12d",
+    "13a",
+    "23a",
+    "54a",
+    "55a",
+    "62d"
+  ],
+  "look": {
+    "layout": "poster",
+    "bg": "#edf3e4",
+    "ink": "#1d3a25",
+    "pale": "#a9b8a2",
+    "head": "#edf3e4",
+    "onhead": "#1d3a25",
+    "act": "#2c6a3a",
+    "onact": "#ffffff",
+    "panel": "#d5e4c4",
+    "font": "'Avenir Next', Avenir, sans-serif",
+    "title": "'Hoefler Text', 'Iowan Old Style', serif",
+    "radius": "2rem"
+  }
+}

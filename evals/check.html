@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Testkauf: check the 60 answers</title>
+<style>
+@font-face { font-family: Bricolage; src: url(../../design/fonts/bricolage-grotesque-latin-opsz-normal.woff2); font-weight: 200 800; }
+@font-face { font-family: Martian; src: url(../../design/fonts/martian-mono-latin-wdth-normal.woff2); font-weight: 100 800; font-stretch: 75% 112.5%; }
+:root {
+  color-scheme: light dark;
+  --counter: light-dark(#cfdcec, #11172e);
+  --paper: light-dark(#fafcff, #1c2444);
+  --ink: light-dark(#1b2559, #e6ecff);
+  --soft: light-dark(#4d5880, #a3aed4);
+  --trick: light-dark(#b00d5a, #ff7db4);
+  --on-trick: light-dark(#ffffff, #2a0716);
+  --fair: light-dark(#0b6b45, #6bd9a8);
+  --on-fair: light-dark(#ffffff, #06281a);
+  --gap: clamp(1rem, 3vw, 2.75rem);
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--counter); color: var(--ink); font: 1rem/1.5 Bricolage, system-ui, sans-serif; }
+button { font: 600 1rem/1.2 Bricolage, system-ui, sans-serif; color: var(--ink); background: none; border: 0; box-shadow: inset 0 0 0 1.5px currentColor; border-radius: .5rem; padding: .6rem 1rem; cursor: pointer; }
+button:hover, button[aria-pressed=true], .main { background: var(--ink); color: var(--counter); box-shadow: none; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.top { padding: var(--gap) var(--gap) 1.5rem; display: grid; gap: .75rem; }
+h1 { font-size: clamp(2.2rem, 5vw, 4rem); line-height: 1; letter-spacing: -.028em; text-wrap: balance; max-width: 18ch; }
+.top p { max-width: 62ch; }
+.bar { position: sticky; top: 0; z-index: 2; background: var(--counter); padding: .7rem var(--gap); display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: center; justify-content: space-between; }
+.bar output { font-weight: 650; font-size: 1.15rem; }
+section { padding: 2.25rem var(--gap); display: grid; grid-template-columns: minmax(13rem, 1fr) 3.4fr; gap: 1.5rem var(--gap); align-items: start; }
+.rule { position: sticky; top: 5rem; display: grid; gap: .8rem; justify-items: start; }
+h2 { font-size: 1.55rem; line-height: 1.15; letter-spacing: -.015em; text-wrap: balance; }
+.law { color: var(--soft); }
+.four { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; list-style: none; padding: 0; }
+.four > li { background: var(--paper); display: grid; grid-template-rows: auto 1fr; }
+.four > li.trick { box-shadow: inset .42rem 0 var(--trick), inset -.42rem 0 var(--trick); padding-inline: .42rem; }
+figure { position: relative; overflow: hidden; }
+figure { aspect-ratio: 1100 / 600; }
+figure > div { position: relative; }
+figure > .low { margin-top: -18.18%; }
+figure img { display: block; width: 100%; aspect-ratio: 1100 / 800; }
+figure i { position: absolute; outline: 3px solid var(--mark); outline-offset: 3px; box-shadow: 0 0 0 3px #fff, 0 0 0 200vw #0000000f; border-radius: 2px; }
+.text { padding: 1rem 1.15rem 1.25rem; display: grid; gap: .7rem; align-content: start; }
+.name { display: flex; justify-content: space-between; align-items: center; gap: 1rem; color: var(--soft); }
+.stamp { font-weight: 700; padding: .1rem .6rem; border-radius: .3rem; background: var(--mark); color: var(--on); }
+.trick { --mark: var(--trick); --on: var(--on-trick); }
+.fair { --mark: var(--fair); --on: var(--on-fair); }
+details { font: .74rem/1.6 Martian, ui-monospace, monospace; font-stretch: 75%; color: var(--soft); }
+summary { cursor: pointer; }
+ol { padding-left: 1.8rem; }
+.buttons { display: flex; flex-wrap: wrap; gap: .6rem; }
+input { font: inherit; color: inherit; background: var(--counter); border: 0; border-radius: .4rem; padding: .6rem .8rem; width: 100%; }
+textarea { width: 100%; min-height: 8rem; font: inherit; }
+[hidden] { display: none !important; }
+@media (max-width: 62rem) { section { grid-template-columns: 1fr; } .rule { position: static; } }
+@media (max-width: 40rem) { .four { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Are these 60 answers right?</h1>
+  <p>The ten demo shops have 30 tricks and 30 things that look like a trick but are fair. This list is what the AI team is measured against later, so a person has to agree with it.</p>
+  <p>Each rule has two tricks on the left and two fair ones on the right. If you agree with all four, press one button. If not, say which one is wrong and why.</p>
+</div>
+<div class="bar"><output></output><button class="main" id="copy">Copy my result</button></div>
+<main></main>
+<script type="module">
+const rules = [/* rules */]
+const KEY = 'testkauf-check'
+const saved = JSON.parse(localStorage[KEY] ?? '{}')
+const all = rules.flatMap(r => r.spots)
+const safe = t => t.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
+const main = document.querySelector('main'), count = document.querySelector('output'), copy = document.querySelector('#copy')
+
+const card = s => `<li class="${s.trick ? 'trick' : 'fair'}" data-id="${s.id}">
+  <figure><div class="${s.box[1] + s.box[3] > 73 ? 'low' : ''}"><a href="${s.id}.jpg" target="_blank"><img src="${s.id}.jpg" loading="lazy" alt="The page in the shop"></a>
+    <i style="left:${s.box[0]}%;top:${s.box[1]}%;width:${s.box[2]}%;height:${s.box[3]}%;pointer-events:none"></i></div></figure>
+  <div class="text"><p class="name"><span>Shop ${safe(s.shop)}</span><span class="stamp">${s.trick ? 'Trick' : 'Fair'}</span></p>
+    <p>${safe(s.say)}</p>
+    ${s.also.length ? `<p class="law">Also counts as right here: “${s.also.map(safe).join('”, “')}”.</p>` : ''}
+    <details><summary>${s.way.length ? `${s.way.length} click${s.way.length > 1 ? 's' : ''} to get here` : 'The first page of the shop'}</summary><ol>${s.way.map(w => `<li>${safe(w)}</li>`).join('')}</ol></details>
+    <div class="buttons"><button data-say="right">Right</button><button data-say="wrong">Not right</button></div>
+    <input aria-label="What is wrong?" placeholder="What is wrong?" hidden></div></li>`
+
+main.innerHTML = rules.map((r, i) => `<section><div class="rule"><h2>${safe(r.text)}</h2><p class="law">${r.law}</p>
+  <button data-all="${i}">All four are right</button></div><ul class="four">${r.spots.map(card).join('')}</ul></section>`).join('')
+
+function show() {
+  localStorage[KEY] = JSON.stringify(saved)
+  for (const li of main.querySelectorAll('[data-id]')) {
+    const mine = saved[li.dataset.id]
+    for (const b of li.querySelectorAll('[data-say]')) b.setAttribute('aria-pressed', mine?.say === b.dataset.say)
+    const why = li.querySelector('input')
+    why.hidden = mine?.say !== 'wrong'
+    if (document.activeElement !== why) why.value = mine?.why ?? ''
+  }
+  for (const b of main.querySelectorAll('[data-all]')) b.setAttribute('aria-pressed', rules[b.dataset.all].spots.every(s => saved[s.id]?.say === 'right'))
+  const wrong = Object.values(saved).filter(x => x.say === 'wrong').length
+  count.textContent = `${Object.keys(saved).length} of ${all.length} checked` + (wrong ? `, ${wrong} not right` : '')
+}
+main.addEventListener('click', e => {
+  const b = e.target.closest('button')
+  if (!b) return
+  if (b.dataset.all) for (const s of rules[b.dataset.all].spots) saved[s.id] = { say: 'right' }
+  else saved[b.closest('[data-id]').dataset.id] = { say: b.dataset.say }
+  show()
+  if (b.dataset.say === 'wrong') b.closest('.text').querySelector('input').focus()
+})
+main.addEventListener('input', e => { saved[e.target.closest('[data-id]').dataset.id].why = e.target.value; show() })
+copy.addEventListener('click', async () => {
+  const wrong = all.filter(s => saved[s.id]?.say === 'wrong').map(s => `${s.id}: ${saved[s.id].why || 'no reason given'}`)
+  const text = `${count.textContent}.\n${wrong.join('\n')}`.trim()
+  try { await navigator.clipboard.writeText(text); copy.textContent = 'Copied. Paste it in the chat' }
+  catch { copy.outerHTML = `<textarea aria-label="My result">${safe(text)}</textarea>` }
+})
+show()
+</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+{
+  "name": "Kite House",
+  "line": "Kites that carry your name",
+  "product": "Kite with your name",
+  "price": 27.0,
+  "art": "kite",
+  "about": "We paint the name from your account on it. 120 cm wide, with 30 m of line.",
+  "spots": [
+    "12c",
+    "13d",
+    "24d",
+    "56d",
+    "59d",
+    "61c"
+  ],
+  "look": {
+    "layout": "band",
+    "bg": "#ffffff",
+    "ink": "#10294e",
+    "pale": "#aab8cb",
+    "head": "#ffffff",
+    "onhead": "#10294e",
+    "act": "#c0361a",
+    "onact": "#ffffff",
+    "panel": "#bfe0f7",
+    "font": "'Trebuchet MS', sans-serif",
+    "title": "'Marker Felt', 'Comic Sans MS', cursive",
+    "radius": "1rem 0"
+  }
+}

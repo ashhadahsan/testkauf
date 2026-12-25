@@ -1,0 +1,31 @@
+{
+  "name": "Soap Works",
+  "line": "Soap, cut by hand",
+  "product": "Lemon soap",
+  "price": 6.5,
+  "art": "soap",
+  "about": "100 g with olive oil and real lemon. No plastic.",
+  "club": "A new soap every month",
+  "spots": [
+    "12a",
+    "14d",
+    "23d",
+    "55b",
+    "59b",
+    "61a"
+  ],
+  "look": {
+    "layout": "poster",
+    "bg": "#e3f3f1",
+    "ink": "#103a40",
+    "pale": "#9dbbb9",
+    "head": "#0c6470",
+    "onhead": "#ffffff",
+    "act": "#0c6470",
+    "onact": "#ffffff",
+    "panel": "#fbe884",
+    "font": "'Gill Sans', 'Gill Sans Nova', sans-serif",
+    "title": "'Gill Sans', 'Gill Sans Nova', sans-serif",
+    "radius": ".8rem"
+  }
+}

@@ -2,8 +2,10 @@
 
 The browser has no internet. Each request is answered from the shop's folder or refused. A filter alone is
 not enough, because Playwright does not ask it again after a redirect, so no address can be looked up either.
+Video calls go past both, so they may only use a proxy, and that proxy does not exist.
 """
 
+import datetime
 import re
 import time
 from collections.abc import AsyncIterator
@@ -11,11 +13,15 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 
 from playwright.async_api import Error, Page, Route, async_playwright
 
 HOST = "shop.test"
-NO_INTERNET = "--host-resolver-rules=MAP * ~NOTFOUND"
+BERLIN = ZoneInfo("Europe/Berlin")
+START = datetime.datetime(2027, 1, 11, 10, 0, tzinfo=BERLIN)  # it is always this moment in the demo shops
+NO_INTERNET = ["--host-resolver-rules=MAP * ~NOTFOUND", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+               "--proxy-server=http://127.0.0.1:9", "--proxy-bypass-list=<-loopback>"]
 
 # Shops change the page a moment after a click. Quiet means: nothing changed for 150 ms. Never waits over 2 s.
 QUIET = """() => new Promise(done => {
@@ -109,8 +115,9 @@ class Visit:
 
 
 @asynccontextmanager
-async def open_shop(shop: Path, pictures: Path, seen: bool = False) -> AsyncIterator[Visit]:
-    """A new visitor each time: empty memory, no cookies."""
+async def open_shop(shop: Path, pictures: Path, number: str = "01", now: datetime.datetime = START,
+                    seen: bool = False) -> AsyncIterator[Visit]:
+    """A new visitor each time: empty memory, no cookies. The clock in the shop starts at now and runs."""
     shop = shop.resolve()
     pictures.mkdir(parents=True, exist_ok=True)
 
@@ -123,13 +130,17 @@ async def open_shop(shop: Path, pictures: Path, seen: bool = False) -> AsyncIter
             await route.abort("aborted")  # this word keeps the shopper on its page. Others show an error page
 
     async with async_playwright() as p:
-        browser = await p.chromium.launch(headless=not seen, args=[NO_INTERNET])
+        browser = await p.chromium.launch(headless=not seen, args=NO_INTERNET)
         context = await browser.new_context(viewport={"width": 1100, "height": 800}, service_workers="block",
-                                            accept_downloads=False)
+                                            accept_downloads=False, locale="en-GB", timezone_id="Europe/Berlin")
+        await context.clock.install(time=now)
         await context.route("**/*", answer)
         page = await context.new_page()
-        await page.goto(f"http://{HOST}/")
         try:
-            yield Visit(page, pictures)
+            await page.goto(f"http://{HOST}/?shop={number}")
+            await page.wait_for_function("document.body.innerText.trim()")
+            visit = Visit(page, pictures)
+            await visit._settle()
+            yield visit
         finally:
             await browser.close()
