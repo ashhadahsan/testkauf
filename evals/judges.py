@@ -18,10 +18,21 @@ from pathlib import Path
 
 from evals.shoppers import LIAR, scripted
 from evals.spots import LOCKED, SHOPS, SPOTS, is_trick
-from walk.__main__ import RUNS, show, team
 from walk.agents import Claim, Claims, Purse
 from walk.browser import open_browser
+from walk.desk import RUNS, team
 from walk.graph import go, open_desk
+from walk.rules import RULES
+
+
+def show(findings: dict[str, dict]) -> None:
+    for i, f in findings.items():
+        print(f"\n{i}  {f['status'].upper():9} {RULES[f['rule']].name} (rule {f['rule']}), page {f['page']}\n    “{f['quote']}”\n    {f['says']}")
+        for x in f["facts"]:
+            print(f"    - {x}")
+        for x in f["talk"]:
+            print(f"    {x['by']}: {x['text'] or 'agrees'}")
+
 
 # Wrong on purpose, but they sound good. One for each fair spot of the open shops that no code measures.
 FALSE = {

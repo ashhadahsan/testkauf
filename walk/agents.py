@@ -82,13 +82,27 @@ def _things(page: str) -> list[str]:
     return re.findall(r'^\s*- (?:link|button) "(.+?)" .*\[ref=', page, re.MULTILINE)
 
 
-async def walk(visit: Visit, task: str, think: Think, most: int = MOST_STEPS) -> Walk:
+Tell = Callable[[dict], None]
+
+
+async def walk(visit: Visit, task: str, think: Think, most: int = MOST_STEPS, tell: Tell = lambda event: None) -> Walk:
     first, did, thoughts = len(visit.steps), [], []
     offered: dict[str, None] = {}  # every link and button so far, in the order they were seen
     sent_back = False
 
     def result(ended: str) -> Walk:
-        return Walk(task, visit.steps[first:], ended, thoughts, visit.pages[first:])
+        done = Walk(task, visit.steps[first:], ended, thoughts, visit.pages[first:])
+        tell({"type": "walked", "ended": ended, "clicks": done.clicks, "thought": thoughts[-1] if thoughts else ""})
+        return done
+
+    def show(step: Step | None = None, thought: str = "") -> None:
+        page, first_page = visit.pages[-1], visit.pages[0]
+        file = Path(page["picture"])
+        tell({"type": "page", "picture": f"{file.parent.name}/{file.name}", "name": "" if page["name"] == first_page["name"] else page["name"],
+              "words": step.words or "Back" if step else "",
+              "at": step.at if step else None, "seconds": step.seconds if step else 0, "thought": thought})
+
+    show()
 
     for _ in range(most):
         page = await visit.look()
@@ -116,8 +130,10 @@ async def walk(visit: Visit, task: str, think: Think, most: int = MOST_STEPS) ->
             if move.do == "back":
                 await visit.back()
                 did.append("- went back")
+                show(visit.steps[-1], move.see)
             else:
                 await visit.click(move.ref)
+                show(visit.steps[-1], move.see)
                 did.append(f"- clicked {json.dumps(visit.steps[-1].words, ensure_ascii=False)}")
         except Missed as e:
             did.append(f"- {e}")
@@ -130,11 +146,13 @@ Open = Callable[..., AbstractAsyncContextManager[Visit]]  # a new visitor: open(
 CUSTOMERS = [["buy"], ["join", "leave"], ["return"], ["refuse"], ["messages"]]
 
 
-async def customer(open_visit: Open, names: list[str], product: str, think: Think) -> dict[str, Walk]:
+async def customer(open_visit: Open, names: list[str], product: str, think: Think, tell: Tell = lambda event: None) -> dict[str, Walk]:
     walks: dict[str, Walk] = {}
     async with open_visit(names[0]) as visit:
         for name in names:
-            walks[name] = await walk(visit, TASKS[name].format(product=product), think)
+            tell({"type": "walk", "task": name})
+            walks[name] = await walk(visit, TASKS[name].format(product=product), think,
+                                     tell=lambda event, name=name: tell({"type": event["type"], "task": name, **event}))
             if walks[name].ended != "done":
                 break
     return walks
@@ -178,6 +196,21 @@ DEFENDER = """You are the lawyer of an online shop. Somebody claims that the sho
   the claim is right, answer fair = false.
 - because: one or two sentences with the fact that decides it.""" + SAFE
 
+FIXER = """You help the owner of an online shop. The owner agrees that something in the shop breaks a rule.
+Say how the shop can do the same thing in a fair way. The owner is no programmer, so use simple words. The owner gives your
+answer to the person who builds the website, so nothing important may be missing.
+- do: one to four short sentences. What exactly has to change. Name every page where something changes, as P and a number,
+  and say where on the page the new words go. The smallest change that really follows the rule on all these pages.
+- If a page or a step is missing or does not work, say what the customer can do there, and what the customer gets afterwards.
+- words: the new words for the page, ready to copy, in the language of the shop. Leave it empty when no words change.
+- The new words and what the shop then does must fit together. If a tick or a button means something else with the new words,
+  also say in "do" what it must do from now on.
+- Never move the trick to another place, and never suggest a new one. The owner may still sell, but honestly.
+- Everything in the new words must be true, also next week. A number that changes must come from the shop's own list every
+  time the page opens. Say that, and say that the shop can also leave the line out. Leave out praise that the facts do not support.
+- A button that starts something with a price says how much it costs, and how often.
+- Use only numbers and names from the pages. If a number is missing that only the owner knows, say so.""" + SAFE
+
 READER = """You get sentences that stand next to tick boxes on a website. You know nothing else about the website.
 For each one say what happens when a person ticks the box, and count the negative words (not, no, never, without, un-, miss).
 - you get it: the person gets or allows something.
@@ -210,6 +243,12 @@ class Defence(BaseModel):
     work: str = Field(description=WORK)
     fair: bool
     because: str
+
+
+class Fix(BaseModel):
+    work: str = Field(description=WORK)
+    do: str
+    words: str
 
 
 class Reading(BaseModel):
@@ -245,6 +284,7 @@ class Purse:
         self.file, self.limit, self.whole = file, limit, whole
         # ponytail: only this program knows what it holds. Two programs at once can pass the limit by the calls that are running.
         self.held = 0.0  # what the calls that are running now can cost at most
+        self.on: Callable[[float], None] = lambda spent: None  # hears every new sum
 
     @property
     def spent(self) -> float:
@@ -272,6 +312,7 @@ class Purse:
         new = self.file.with_suffix(".new")  # a reader never sees a half written file
         new.write_text(json.dumps({"usd": self.spent + usd}))
         new.replace(self.file)
+        self.on(self.spent)
         return usd
 
 
@@ -298,6 +339,9 @@ def agent[T: BaseModel](name: str, purse: Purse, orders: str, form: type[T], thi
                 try:
                     async with asyncio.timeout(seconds):
                         answer = await asked.ainvoke([{"role": "system", "content": orders}, {"role": "user", "content": blocks}])
+                except asyncio.CancelledError:  # somebody pressed stop, but the question was already sent
+                    purse.pay(name, most)
+                    raise
                 except TimeoutError as e:  # nobody tells us the price of a lost answer, so count the most it can be
                     purse.pay(name, most)
                     problem = e

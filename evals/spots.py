@@ -8,23 +8,9 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-RULES = {
-    "12": "The first price must include every fee that nobody can avoid",
-    "13": "A time limit must be real",
-    "14": "A limited offer must say when it ends",
-    "23": "There must be a clear button to end a contract",
-    "24": "There must be a clear button to send an order back",
-    "53": "Stock and sales numbers must be true",
-    "54": "A shop must not say “almost gone” at every step",
-    "55": "Nothing that costs money may be chosen in advance",
-    "56": "Saying no must not be shown as the wrong choice",
-    "57": "It must not look as if there is no other choice",
-    "58": "A shop must not ask again after a no",
-    "59": "Choices must be easy to understand",
-    "60": "Price and automatic renewal must be easy to see",
-    "61": "Messages must not be false",
-    "62": "Saying no must not take many more steps than saying yes",
-}
+from walk import rules
+
+RULES = {n: r.plain for n, r in rules.RULES.items()}
 
 SHOPS = {f.stem: json.loads(f.read_text()) for f in sorted(Path("shop/shops").glob("*.json"))}
 OWNERS = {f.stem: json.loads(f.read_text()) for f in sorted(Path("owners").glob("*.json"))}

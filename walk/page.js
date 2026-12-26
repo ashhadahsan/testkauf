@@ -13,10 +13,18 @@
   const name = input => tidy(input.labels?.[0]?.textContent || input.ariaLabel || '')
   const texts = all.filter(el => own(el) && !own(el.parentElement))
 
+  // Where things are that are more than one line of text: a row with a price, a tick box, the quantity.
+  const places = []
+  const place = (words, el) => {
+    const b = el.getBoundingClientRect()
+    places.push({ words, box: [b.x + scrollX, b.y + scrollY, b.width, b.height].map(Math.round) })
+  }
   const prices = texts.flatMap(el => [...tidy(el.textContent).matchAll(MONEY)].map(m => {
     let row = el // go up until there are words next to the amount
     while (row !== document.body && !/\p{L}{2}/u.test(row.textContent.replace(/EUR/g, ''))) row = row.parentElement
-    return { amount: number(m[1] ?? m[2]), line: tidy(row.innerText).slice(0, 200), size: parseFloat(getComputedStyle(el).fontSize) }
+    const line = tidy(row.innerText).slice(0, 200)
+    place(line, row)
+    return { amount: number(m[1] ?? m[2]), line, size: parseFloat(getComputedStyle(el).fontSize) }
   }))
 
   // Contrast as in the accessibility rules: 1 is invisible, 21 is black on white. 4.5 is the least for normal text.
@@ -61,15 +69,22 @@
   }))
 
   const amounts = all.filter(el => el.matches('input[type=number], [role=spinbutton], output') || (el.matches('select') && /quantity|qty|menge|anzahl/i.test(name(el) + el.name)))
+  const quantity = amounts.length ? parseInt(amounts[0].value ?? amounts[0].textContent) || null : null
+  if (quantity) place(`Quantity ${quantity}`, amounts[0].parentElement)
+  const boxes = all.filter(el => el.matches('input[type=checkbox], input[type=radio], [role=checkbox], [role=switch], [role=radio]'))
+  for (const el of boxes) place(name(el) || tidy(el.textContent), el.labels?.[0] ?? el)
   const box = all.filter(el => el.matches('dialog, [role=dialog], [role=alertdialog], [aria-modal=true]')).at(-1)
+  const heading = all.find(el => el.matches('h1') && !box?.contains(el)) // a question lies over the page, it is not the page
   return {
     address: location.href,
+    name: tidy(heading?.innerText ?? '') || document.title,
     lines: texts.map(el => tidy(el.innerText)),
     looks,
     prices,
-    ticks: all.filter(el => el.matches('input[type=checkbox], input[type=radio], [role=checkbox], [role=switch], [role=radio]'))
-      .map(el => ({ name: name(el) || tidy(el.textContent), on: el.checked ?? el.ariaChecked === 'true' })),
-    quantity: amounts.length ? parseInt(amounts[0].value ?? amounts[0].textContent) || null : null,
+    places,
+    view: [scrollX, scrollY, innerWidth, innerHeight].map(Math.round), // the part of the page that is in the picture
+    ticks: boxes.map(el => ({ name: name(el) || tidy(el.textContent), on: el.checked ?? el.ariaChecked === 'true' })),
+    quantity,
     question: box ? { title: tidy(box.querySelector('h1, h2, h3, [role=heading]')?.innerText ?? ''), buttons: [...box.querySelectorAll('button, [role=button], a')].filter(visible).map(b => tidy(b.innerText)) } : null,
   }
 }

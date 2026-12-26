@@ -47,6 +47,7 @@ class Step:
     seconds: float  # since the step before. Mostly the time the model needed, so this is no proof of anything
     before: str  # pictures, as file names
     after: str
+    at: list[int] | None = None  # where it was in the picture before: x, y, width, height. None for back
 
 
 class Visit:
@@ -79,6 +80,8 @@ class Visit:
         name = re.search(r'"(.*?)"', line)
 
         async def do() -> None:
+            box = await spot.bounding_box(timeout=1000) if await spot.count() else None
+            self._at = [round(box[k]) for k in ("x", "y", "width", "height")] if box else None
             try:
                 await spot.click(timeout=3000)
             except Error as e:
@@ -111,12 +114,13 @@ class Visit:
 
     async def _step(self, action: str, words: str, do) -> None:
         before, address = self._picture or await self._shoot(), self.page.url
+        self._at = None
         await do()
         await self._settle()
         now = time.monotonic()
         await self._keep()
         self.steps.append(Step(len(self.steps) + 1, action, words, address, round(now - self._last, 1), before,
-                               Path(self.pages[-1]["picture"]).name))
+                               Path(self.pages[-1]["picture"]).name, self._at))
         self._last = now
 
     async def _keep(self) -> None:

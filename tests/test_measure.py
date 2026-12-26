@@ -70,6 +70,15 @@ async def test_ticks_quantity_and_questions(tmp_path):
     assert first["question"] == {"title": "Cookies", "buttons": ["Accept all", "Settings"]}
 
 
+async def test_a_page_has_the_name_that_a_person_reads(tmp_path):
+    names = [p["name"] for p in (await pages_of(tmp_path, "06", way("06", 4))).pages]
+    assert names[0] == names[1] == SHOPS["06"]["line"]  # the question about cookies lies over the first page, it is no page
+    assert names[2:4] == ["Desk lamp"] * 2 and "Join the club?" not in names and names[-1] == "Check and pay"
+    (tmp_path / "index.html").write_text("<title>Cheap lamps</title><div role=dialog><h1>Cookies?</h1></div><h1><img alt=Logo></h1>")
+    async with open_shop(tmp_path, tmp_path / "pictures") as visit:
+        assert visit.pages[0]["name"] == "Cheap lamps"
+
+
 # ---------------------------------------------------------------- the five rules on all ten shops
 
 @pytest.mark.parametrize("number", list(SHOPS))

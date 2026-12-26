@@ -87,6 +87,55 @@ def _has(page: dict, quote: str) -> bool:
     return any(wanted in CLOCK.sub("", _flat(line)) for line in _words(page))
 
 
+def place(page: dict, words: str) -> list[int] | None:
+    """Where these words are in the picture: x, y, width, height. None: not in the part of the page that was photographed."""
+    def clean(text: str) -> str:
+        return CLOCK.sub("", _flat(text))
+
+    wanted = clean(words)
+    spots = [(line, look["box"]) for line, look in zip(page["lines"], page["looks"], strict=True)]
+    spots += [(x["words"], x["box"]) for look in page["looks"] for x in look["inside"]] + [(x["words"], x["box"]) for x in page["places"]]
+    box = next((b for t, b in spots if clean(t) == wanted), None) or next((b for t, b in spots if wanted in clean(t)), None)
+    return _in_view(page, box) if box and wanted else None
+
+
+def _in_view(page: dict, box: list[float]) -> list[int] | None:
+    left, top, wide, high = page["view"]
+    x, y = max(box[0] - left, 0), max(box[1] - top, 0)
+    w, h = min(box[0] - left + box[2], wide) - x, min(box[1] - top + box[3], high) - y
+    return [x, y, w, h] if w > 0 and h > 0 else None
+
+
+def where(rule: str, sheet: Sheet, quote: str, walks: dict[str, Walk]) -> tuple[str, list[int]]:
+    """On whose receipt this claim belongs, and on which lines: the pages of this customer."""
+    if rule == "54":
+        return "buy", [i for i, page in enumerate(walks["buy"].pages) if _has(page, quote)]
+    if rule == "58" and sheet.page["question"]:
+        title = sheet.page["question"]["title"]
+        task = max(walks, key=lambda t: _asked(title, walks[t]))
+        return task, _openings(title, walks[task])
+    best = {"23": "leave", "24": "return", "61": "messages"}.get(rule)
+    task = best if any(t == best for t, _ in sheet.at) else sheet.at[0][0]
+    return task, [i for t, i in sheet.at if t == task][:1]
+
+
+def strips(rule: str, page: dict, quote: str) -> list:
+    """Two small receipts to compare, for the rules about what is easy to see: title, rows, and the place in the picture."""
+    def strip(title: str, words: str, look: dict, trick: bool) -> list:
+        rows = [[words, "", False], ["Size", f"{round(look['size'])} px", trick], ["Contrast", f"{look['contrast']:g}", trick]]
+        return [title, rows, _in_view(page, look["box"])]
+
+    lines = [(line, look) for line, look in zip(page["lines"], page["looks"], strict=True) if look["contrast"]]
+    if rule == "60" and (mine := [x for x in lines if _flat(quote) in _flat(x[0])]):
+        return [strip("Biggest text", *max(lines, key=lambda x: x[1]["size"]), False), strip("This text", *mine[0], True)]
+    links = [x for x in lines if x[1]["kind"]] + [(x["words"], x) for _, look in lines for x in look["inside"] if x["contrast"]]
+    if rule == "57" and len(links) > 1:
+        def easy(x: tuple[str, dict]) -> float:
+            return x[1]["box"][2] * x[1]["box"][3] * x[1]["contrast"]
+        return [strip("Easiest to see", *max(links, key=easy), False), strip("Hardest to see", *min(links, key=easy), True)]
+    return []
+
+
 def _during_order(quote: str, walks: dict[str, Walk]) -> tuple[int, int]:
     """On how many pages of the order these words are, and how many pages there are from the first time on."""
     pages = walks["buy"].pages if "buy" in walks else []
@@ -94,9 +143,13 @@ def _during_order(quote: str, walks: dict[str, Walk]) -> tuple[int, int]:
     return len({p["address"] for p in pages if _has(p, quote)}), len({p["address"] for p in pages[first:]})
 
 
-def _asked(title: str, walk: Walk) -> int:
+def _openings(title: str, walk: Walk) -> list[int]:
     titles = [p["question"] and p["question"]["title"] for p in walk.pages]
-    return sum(now == title and before != title for before, now in zip([None, *titles], titles))
+    return [i for i, (before, now) in enumerate(zip([None, *titles], titles)) if now == title and before != title]
+
+
+def _asked(title: str, walk: Walk) -> int:
+    return len(_openings(title, walk))
 
 
 def check(rule: str, at: str, quote: str, sheets: list[Sheet], walks: dict[str, Walk]) -> str | None:

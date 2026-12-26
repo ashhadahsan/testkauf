@@ -10,10 +10,10 @@ import pytest
 from evals.shoppers import expected, is_right, scripted
 from evals.spots import OWNERS, SHOPS
 from walk import rules
-from walk.agents import TASKS, Answer, Claim, Claims, Defence, Reading, Readings, send
+from walk.agents import TASKS, Answer, Claim, Claims, Defence, Fix, Reading, Readings, send
 from walk.browser import START, open_shop
 from walk.graph import Team, go, open_desk
-from walk.proof import book, casefile, check, facts
+from walk.proof import Sheet, book, casefile, check, facts, strips, where
 
 SHOP = Path("shop")
 
@@ -91,12 +91,30 @@ async def test_once_is_not_again_and_again(tmp_path):
     sheets = book(walks)
     item = next(s.id for s in sheets if "Only 4 left" in s.page["lines"])
     assert "one page" in check("54", item, "Only 4 left", sheets, walks)
-    club = next(s.id for s in sheets if s.page["question"] and s.page["question"]["title"] == "Join the club?")
-    assert check("58", club, "Join the club?", sheets, walks) is None
+    club = next(s for s in sheets if s.page["question"] and s.page["question"]["title"] == "Join the club?")
+    assert check("58", club.id, "Join the club?", sheets, walks) is None
+    who, pages = where("58", club, "Join the club?", walks)
+    assert who == "buy" and len(pages) == 3  # each time that it opened, on the receipt of the customer who was asked most often
     walks = await walks_in(tmp_path / "2", "04")
     sheets = book(walks)
     news = next(s.id for s in sheets if s.page["question"])
     assert "only once" in check("58", news, "Get our newsletter?", sheets, walks)
+
+
+def test_a_claim_is_on_the_receipt_of_the_right_customer():
+    seen = Sheet("P1", {"question": None}, [("buy", 0), ("leave", 3), ("messages", 1)])
+    # somebody who wants to leave is the one who misses the button to leave. For most rules it is whoever was there first
+    want = {"23": ("leave", [3]), "61": ("messages", [1]), "24": ("buy", [0]), "60": ("buy", [0]), "58": ("buy", [0])}
+    assert {rule: where(rule, seen, "x", {}) for rule in want} == want
+
+
+def test_a_place_is_counted_from_the_top_of_the_picture():
+    def look(top: int, contrast: int) -> dict:
+        return {"size": 16, "contrast": contrast, "kind": "button", "box": [20, top, 200, 50], "inside": []}
+
+    page = {"lines": ["Join", "No thanks"], "looks": [look(900, 9), look(100, 2)], "view": [0, 800, 1100, 800]}  # scrolled down by 800
+    (_, _, big), (_, _, small) = strips("57", page, "Join")
+    assert big == [20, 100, 200, 50] and small is None  # the second one is above the picture
 
 
 async def test_facts_are_numbers_from_the_pages(tmp_path):
@@ -104,6 +122,7 @@ async def test_facts_are_numbers_from_the_pages(tmp_path):
     sheets = book(walks)
     item = next(s for s in sheets if "Only 4 left" in s.page["lines"])
     assert "4 of 4 pages" in facts("54", item, "Only 4 left", walks, [])[0]
+    assert (at := where("54", item, "Only 4 left", walks))[0] == "buy" and at[1] == [2, 3, 4, 5, 6]  # the basket twice, a tick was taken out in between
     walks = await walks_in(tmp_path / "2", "01")
     sheets = book(walks)
     club = next(s for s in sheets if any("Renews every month" in x for x in s.page["lines"]))
@@ -121,7 +140,7 @@ class Bench:
 
     def __init__(self, claims, fair=(), keep=()):
         self.claims, self.fair, self.keep = list(claims), list(fair), list(keep)
-        self.told = {"detect": [], "defend": [], "rethink": [], "read": []}
+        self.told = {"detect": [], "defend": [], "rethink": [], "read": [], "fix": []}
         self.visits = 0
 
     async def detect(self, message):
@@ -143,12 +162,16 @@ class Bench:
         self.told["read"].append(message)
         return Readings(readings=[Reading(number=1, tick="you get it", negatives=0)])
 
+    async def fix(self, message):
+        self.told["fix"].append(message)
+        return Fix(work="", do="Make both buttons equal for €9.99.", words="Buy one mug")
+
     def team(self, tmp_path, number="10"):
         def visit(name, now=START):
             self.visits += 1
             return open_shop(SHOP, tmp_path / name, number, now)
         return Team(visit, SHOPS[number]["product"], OWNERS[number], scripted(number), self.read, self.detect,
-                    self.rethink, self.defend)
+                    self.rethink, self.defend, self.fix)
 
 
 SINGLE = Claim(rule="57", page="P2", quote="single pieces", says="The way to buy one is hidden.")
@@ -176,6 +199,20 @@ async def test_from_the_first_click_to_your_yes(tmp_path):
         state = await go(graph, "a", bench.team(tmp_path), {"no": [ids["53"]]})
         assert not state["waiting"] and state["findings"][ids["57"]]["person"]["agree"] is True
         assert state["findings"][ids["53"]]["person"]["agree"] is False
+
+
+async def test_the_fixer_hears_every_page_and_every_fact(tmp_path):
+    says = Claim(rule="58", page="P5", quote="Join the club?", says="It asks again after a no.")
+    bench = Bench([[says]])
+    async with open_desk(tmp_path / "desk.db") as graph:
+        state = await go(graph, "a", bench.team(tmp_path, "06"))
+        me = next(i for i, f in state["findings"].items() if f["rule"] == "58")
+        await go(graph, "a", bench.team(tmp_path, "06"), {"agree": [me]})
+    told = bench.told["fix"][0][-1]["text"]
+    before, _, inside = re.split(r"--- ([0-9a-f]{16})", told)[:3]
+    assert "on P3, P5, P8:" in before  # not only the one page that the Detective named
+    assert "buy 3, refuse 1" in inside and "It asks again after a no." in inside  # facts can have words of the shop in them
+    assert "buy 3" not in before
 
 
 async def test_a_wrong_quote_goes_back_once(tmp_path):
