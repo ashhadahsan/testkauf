@@ -1,0 +1,31 @@
+{
+  "name": "Mug Club",
+  "line": "Mugs with a big handle",
+  "product": "Blue mug",
+  "price": 14.0,
+  "art": "mug",
+  "about": "Holds 350 ml. Made of clay, safe in the dishwasher.",
+  "club": "A new mug every month",
+  "spots": [
+    "53a",
+    "56c",
+    "57d",
+    "60a",
+    "61b",
+    "62a"
+  ],
+  "look": {
+    "layout": "split",
+    "bg": "#ffffff",
+    "ink": "#2a2118",
+    "pale": "#bdb5a8",
+    "head": "#f5b82e",
+    "onhead": "#2a2118",
+    "act": "#2a2118",
+    "onact": "#ffffff",
+    "panel": "#fdf0cf",
+    "font": "system-ui, sans-serif",
+    "title": "system-ui, sans-serif",
+    "radius": ".4rem"
+  }
+}

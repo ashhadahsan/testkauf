@@ -1,0 +1,31 @@
+{
+  "name": "Night Lamp",
+  "line": "Light for late readers",
+  "product": "Desk lamp",
+  "price": 39.0,
+  "art": "lamp",
+  "about": "Warm light, three steps, 1.8 m of cable.",
+  "club": "10% off everything and free repairs",
+  "spots": [
+    "14b",
+    "54c",
+    "58b",
+    "59a",
+    "61d",
+    "62b"
+  ],
+  "look": {
+    "layout": "poster",
+    "bg": "#151a35",
+    "ink": "#f2ecd6",
+    "pale": "#5b6080",
+    "head": "#151a35",
+    "onhead": "#f2ecd6",
+    "act": "#ffd45e",
+    "onact": "#151a35",
+    "panel": "#252c52",
+    "font": "'Gill Sans', 'Gill Sans Nova', sans-serif",
+    "title": "Futura, 'Century Gothic', sans-serif",
+    "radius": "3rem"
+  }
+}

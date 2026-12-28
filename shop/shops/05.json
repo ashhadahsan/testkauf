@@ -1,0 +1,31 @@
+{
+  "name": "Paper Moon",
+  "line": "Paper for people who still write",
+  "product": "Grid notebook",
+  "price": 12.0,
+  "art": "notebook",
+  "about": "160 pages with a 5 mm grid. Lies flat on the table.",
+  "club": "A new notebook every two months",
+  "spots": [
+    "12b",
+    "14a",
+    "23c",
+    "53d",
+    "56b",
+    "60b"
+  ],
+  "look": {
+    "layout": "band",
+    "bg": "#f3f5fb",
+    "ink": "#202c5c",
+    "pale": "#b6bdd2",
+    "head": "#f3f5fb",
+    "onhead": "#202c5c",
+    "act": "#202c5c",
+    "onact": "#ffffff",
+    "panel": "#cfd8f2",
+    "font": "Optima, Candara, sans-serif",
+    "title": "Palatino, 'Palatino Linotype', serif",
+    "radius": ".15rem"
+  }
+}
