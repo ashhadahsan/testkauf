@@ -8,6 +8,10 @@ In November 2026 the EU Commission proposed the [Digital Fairness Act](https://c
 
 **[Play it in your browser](https://ashhadahsan.github.io/testkauf/).** Try to leave the club yourself, then watch a recorded test and decide what is a trick. It needs no key.
 
+![Six receipts from one demo shop. Joining the club takes 2 clicks, leaving it takes 9. Four tricks are marked in pink.](docs/receipts.png)
+
+On ten demo shops, the agents found 88 of 90 tricks and accused none of the fair look-alikes. One agent alone found 87, so [a team is not better at finding tricks](#is-a-team-better-than-one-agent). What it adds is proof.
+
 ## Try it
 
 ```sh
@@ -74,7 +78,7 @@ Every claim of all 60 tests is in [`evals/results`](evals/results). `uv run pyth
 ## Limits
 
 - **Demo shops only.** I built the ten shops, so they are smaller and cleaner than real ones. Real shops come later, and only when the owner proves that it is their shop.
-- **It is not legal advice.** The Digital Fairness Act is a proposal, and the rules can still change. The 60 right answers were checked by two AI readers with the official text, not by a lawyer.
+- **The Digital Fairness Act is a proposal. This is not legal advice.** The rules can still change. The 60 right answers were checked by two AI readers with the official text, not by a lawyer.
 - There is no login. It is made for one person on one computer, so do not put it on the internet.
 
 ## Tests
@@ -83,4 +87,8 @@ Every claim of all 60 tests is in [`evals/results`](evals/results). `uv run pyth
 npm --prefix web run site && npm --prefix web test && uv run pytest -n 4
 ```
 
-The tests need no key and no internet.
+The tests need no key and no internet. GitHub runs them after every push.
+
+## Licence
+
+[MIT](LICENSE). The two fonts have their own free licences, in [`web/src/fonts`](web/src/fonts).
