@@ -1,10 +1,14 @@
 // One small shop that can be ten shops. shops/01.json to shops/10.json say what each one sells, how it looks
 // and which spots it has. A spot is a rule and a letter, for example 55a. evals/spots.py explains all sixty.
 
-const number = new URLSearchParams(location.search).get('shop') ?? '01'
+const asked = new URLSearchParams(location.search)
+const number = asked.get('shop') ?? '01'
 const shop = await (await fetch(`shops/${/^\d\d$/.test(number) ? number : '01'}.json`)).json()
 const has = (...spots) => spots.some(s => shop.spots.includes(s))
-const store = localStorage
+// On the public page (?visitor=new or ?visitor=member) the shop keeps nothing in the browser.
+const store = !asked.has('visitor') ? localStorage
+  : { member: asked.get('visitor') === 'member' ? 'yes' : 'no', removeItem(name) { delete this[name] } }
+const framed = parent !== window // inside another page: that page keeps its back button
 const euro = n => `€${n.toFixed(2)}`
 const END = new Date('2027-01-15T18:00:00+01:00')
 const PLAN = 2.9, WRAP = 3.9, PRIORITY = 3.5, POST = 4.9, SERVICE = 1.9, PACKING = 2.5
@@ -228,7 +232,11 @@ function toast() {
 // ---------------------------------------------------------------- what the buttons do
 
 const picked = {} // the ticks in the cookie settings, kept while the next question is open
-const to = where => { if (location.hash === `#${where}`) show(); else location.hash = where }
+const to = where => {
+  if (location.hash === `#${where}`) show()
+  else if (framed) location.replace(`#${where}`)
+  else location.hash = where
+}
 const actions = {
   less: () => { quantity = Math.max(1, quantity - 1); main.querySelector('output').textContent = quantity },
   more: () => { quantity += 1; main.querySelector('output').textContent = quantity },
@@ -266,10 +274,11 @@ function show() {
 }
 
 addEventListener('click', e => {
-  const button = e.target.closest('[data-go], [data-do]')
+  const button = e.target.closest(`[data-go], [data-do]${framed ? ', a' : ''}`)
   if (!button) return
   e.preventDefault()
   if (button.dataset.go) return to(button.dataset.go)
+  if (!button.dataset.do) return to(button.hash.slice(1))
   const [what, answer] = button.dataset.do.split(':')
   actions[what](answer)
 })

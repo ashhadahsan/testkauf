@@ -239,3 +239,29 @@ async def test_62_cookies(tmp_path, spot, yes, no):
 
 def test_every_rule_has_two_of_each():
     assert Counter((s[:2], is_trick(s)) for s in SPOTS) == {(r, t): 2 for r in {s[:2] for s in SPOTS} for t in (True, False)}
+
+
+async def test_on_the_public_page_the_shop_keeps_nothing_and_leaves_the_back_button_alone(tmp_path):
+    before = "() => [history.length, JSON.stringify(localStorage)]"
+    async with open_shop(Path("shop"), tmp_path, "01") as visit:
+        page = visit.page
+        was = await page.evaluate(before)
+        await page.evaluate("""() => { document.body.innerHTML = '<iframe src="/?shop=01&visitor=member" width="1000" height="700"></iframe>' }""")
+        shop = page.frame_locator("iframe")
+        for words in LEAVE["01"]:  # the visitor is a member from the start
+            await shop.locator("a, button", has_text=words).first.click()
+        await shop.get_by_text("You have left the club").wait_for()
+        assert await page.evaluate(before) == was
+
+
+async def test_a_visitor_can_look_around_in_every_shop(tmp_path):
+    async with open_shop(Path("shop"), tmp_path, "04") as visit:
+        page = visit.page
+        was = await page.evaluate("JSON.stringify(localStorage)")
+        await page.goto(page.url.split("?")[0] + "?shop=04&visitor=new")
+        await page.get_by_role("link", name="My account").click()
+        await page.get_by_text("You are not a member of the club.").wait_for()
+        await page.go_back()  # in its own tab the back button works as always
+        await page.get_by_role("button", name="Join the club").wait_for()
+        assert "visitor=new" in page.url
+        assert await page.evaluate("JSON.stringify(localStorage)") == was

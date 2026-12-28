@@ -74,7 +74,7 @@ class Team:
 
     def found(self, findings: dict[str, dict]) -> dict:
         for i, f in findings.items():
-            self.tell({"type": "finding", "id": i, "finding": f})
+            self.tell({"type": "finding", "id": i, "finding": {k: v for k, v in f.items() if k != "picture"}})  # that one is a path on this computer
         return {"findings": findings}
 
 

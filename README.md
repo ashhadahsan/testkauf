@@ -6,6 +6,8 @@ In one of the demo shops, joining the club takes 2 clicks. Leaving it takes 9. I
 
 In November 2026 the EU Commission proposed the [Digital Fairness Act](https://commission.europa.eu/law/law-topic/consumer-protection-law/digital-fairness-act_en). It lists tricks that no shop may use. It is not law yet, but parts of it already are: since June 2026, shops in the EU need a button to send an order back. Testkauf checks 15 of these rules.
 
+**[Play it in your browser](https://ashhadahsan.github.io/testkauf/).** Try to leave the club yourself, then watch a recorded test and decide what is a trick. It needs no key.
+
 ## Try it
 
 ```sh
@@ -78,7 +80,7 @@ Every claim of all 60 tests is in [`evals/results`](evals/results). `uv run pyth
 ## Tests
 
 ```sh
-uv run pytest -n 4 && npm --prefix web test
+npm --prefix web run site && npm --prefix web test && uv run pytest -n 4
 ```
 
 The tests need no key and no internet.

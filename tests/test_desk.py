@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import re
+from dataclasses import asdict
 from pathlib import Path
 
 import httpx
@@ -17,6 +18,7 @@ from walk.agents import Fix, Purse, agent
 from walk.app import build_app
 from walk.browser import START, open_shop
 from walk.desk import Desk
+from walk.rules import RULES
 
 SHOP = Path("shop")
 
@@ -73,6 +75,7 @@ async def test_the_file_tells_the_whole_story(tmp_path):
         assert {m["rule"]: m["verdict"] for m in of(told, "measured")[0]["rules"]}["53"] == "broken"
         assert {m["verdict"] for m in of(told, "measured")[0]["rules"]} <= {"broken", "fine", "unclear"}
         assert [json.loads(x) for x in (tmp_path / "shops" / run / "events.jsonl").read_text().splitlines()] == told
+        assert str(tmp_path) not in json.dumps(told)  # a recording is for others, and the folders of this computer are not
         assert [e async for e in desk.follow(run, after=len(told) - 2)] == told[-2:]  # a page that knows the rest gets only the news
         assert [e async for e in desk.follow(run, after=10_000)] == []
 
@@ -308,3 +311,6 @@ async def test_strangers_and_strange_names_are_refused(web, tmp_path):
     assert (await web.post(f"/api/runs/{run}/stop")).status_code == 200
 
 
+def test_the_recording_on_the_public_page_has_the_rules_of_today():
+    start = json.loads(Path("web/site/mug-club.jsonl").read_text().splitlines()[0])
+    assert start["rules"] == {n: asdict(r) for n, r in RULES.items()}

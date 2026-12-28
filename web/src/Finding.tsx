@@ -49,8 +49,8 @@ function Bubble({ run, turn }: { run: Run; turn: Turn }) {
   return <div className={`by-${turn.by} ${side}`}><b>{NAMES[turn.by]}: {SAID[said] ?? said}</b><Words run={run} text={turn.text} /></div>;
 }
 
-export function FindingSheet({ run, files, id, onAnswer, onNext, onClose }: {
-  run: Run; files: string; id: string; onAnswer: (id: string, say: Say, note: string) => Promise<void>; onNext: () => void; onClose: () => void;
+export function FindingSheet({ run, files, id, recorded, onAnswer, onNext, onClose }: {
+  run: Run; files: string; id: string; recorded?: boolean; onAnswer: (id: string, say: Say, note: string) => Promise<void>; onNext: () => void; onClose: () => void;
 }) {
   const f = run.findings[id]!, rule = run.rules[f.rule]!, walk = f.task ? run.walks[f.task] : undefined, all = walk && f.task ? lines(f.task, walk) : [];
   const [again, setAgain] = useState(false), [error, setError] = useState(""), [sending, setSending] = useState(false), [answered, setAnswered] = useState(""), [change, setChange] = useState("");
@@ -98,11 +98,11 @@ export function FindingSheet({ run, files, id, onAnswer, onNext, onClose }: {
     return (
       <div className="ask"><p className="end">{f.status === "disputed" ? "The agents do not agree. You decide:" : f.by === "code" ? "The Defender does not object. You decide:" : "Both agents say it is a trick. You decide:"}</p>
         <div className="choose three">
-          <button type="button" disabled={sending} onClick={() => void answer("agree")}><b>It is a trick</b><span>Goes into the report, with a fair version. Costs about 1 cent.</span></button>
+          <button type="button" disabled={sending} onClick={() => void answer("agree")}><b>It is a trick</b><span>Goes into the report, with a fair version.{!recorded && " Costs about 1 cent."}</span></button>
           <button type="button" disabled={sending} onClick={() => void answer("no")}><b>Not a trick</b><span>Stays out of the report.</span></button>
-          <button type="button" disabled={sending} onClick={() => setAgain(true)}><b>Look again</b><span>Next, you write what they missed. Costs a few cents.</span></button>
+          {!recorded && <button type="button" disabled={sending} onClick={() => setAgain(true)}><b>Look again</b><span>Next, you write what they missed. Costs a few cents.</span></button>}
         </div>
-        <p className="soft">You can change your answer later.</p></div>
+        <p className="soft">You can change your answer later.{recorded && " On your own computer, you can also write a note, and the agents look again."}</p></div>
     );
   };
 
