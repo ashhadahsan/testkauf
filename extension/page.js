@@ -1,6 +1,7 @@
 // What a page says, as plain facts: words, prices with the words next to them, ticks, the quantity, an open
-// question, and how each line looks. It only looks. It knows no shop and judges nothing. measure.py does that.
-() => {
+// question, and how each line looks. It only looks. It knows no shop and judges nothing: walk/measure.py does that for
+// the AI shoppers, and facts.js for the browser extension.
+(() => {
   const MONEY = /(?:€|EUR)\s*(-?\d+(?:[.,]\d{3})*(?:[.,]\d{1,2})?)(?!\d)|(-?\d+(?:[.,]\d{3})*(?:[.,]\d{1,2})?)\s*(?:€|EUR)/g
   const tidy = t => t.replace(/\s+/g, ' ').trim()
   const visible = el => el.checkVisibility({ visibilityProperty: true, opacityProperty: true })
@@ -71,7 +72,9 @@
   const amounts = all.filter(el => el.matches('input[type=number], [role=spinbutton], output') || (el.matches('select') && /quantity|qty|menge|anzahl/i.test(name(el) + el.name)))
   const quantity = amounts.length ? parseInt(amounts[0].value ?? amounts[0].textContent) || null : null
   if (quantity) place(`Quantity ${quantity}`, amounts[0].parentElement)
-  const boxes = all.filter(el => el.matches('input[type=checkbox], input[type=radio], [role=checkbox], [role=switch], [role=radio]'))
+  // Many shops hide the real box and draw a nicer one. Then the words next to it can still be seen.
+  const boxes = [...document.body.querySelectorAll('input[type=checkbox], input[type=radio], [role=checkbox], [role=switch], [role=radio]')]
+    .filter(el => visible(el) || [...el.labels ?? []].some(visible))
   for (const el of boxes) place(name(el) || tidy(el.textContent), el.labels?.[0] ?? el)
   const box = all.filter(el => el.matches('dialog, [role=dialog], [role=alertdialog], [aria-modal=true]')).at(-1)
   const heading = all.find(el => el.matches('h1') && !box?.contains(el)) // a question lies over the page, it is not the page
@@ -83,8 +86,8 @@
     prices,
     places,
     view: [scrollX, scrollY, innerWidth, innerHeight].map(Math.round), // the part of the page that is in the picture
-    ticks: boxes.map(el => ({ name: name(el) || tidy(el.textContent), on: el.checked ?? el.ariaChecked === 'true' })),
+    ticks: boxes.map(el => ({ name: name(el) || tidy(el.textContent), on: el.checked ?? el.ariaChecked === 'true', ...(el.matches('[type=radio], [role=radio]') && { oneOf: true }) })),
     quantity,
     question: box ? { title: tidy(box.querySelector('h1, h2, h3, [role=heading]')?.innerText ?? ''), buttons: [...box.querySelectorAll('button, [role=button], a')].filter(visible).map(b => tidy(b.innerText)) } : null,
   }
-}
+})()

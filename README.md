@@ -25,6 +25,22 @@ Open http://127.0.0.1:8030 and pick a demo shop. You need [uv](https://docs.astr
 
 One test of a shop costs 3 to 20 US cents with Gemini 3.8 Flash (December 2026). Google charges twice as much from January 2027. A test stops at $1, and all tests together stop at $3. `WHOLE_LIMIT=10` in `.env` raises that to $10.
 
+## For customers: a receipt while you shop
+
+![A demo shop, and next to it the side panel of the extension. Below "Add to basket" it says: Packing fee, €2.50 was added on this page.](docs/extension.png)
+
+The folder [`extension`](extension) is a small extension for Chrome and Edge. It prints a receipt of your own clicks and marks three things:
+
+- something that costs money and was already ticked, or two pieces instead of one
+- a cost that you have not seen before and did not choose
+- how many clicks it took to join, and how many to leave
+
+It uses no AI and no account, and it sends nothing anywhere. It is off until you click its button, and then it reads only this shop in this tab. It says something only if the numbers on the page add up.
+
+To try it, download this repository. Open `chrome://extensions` (in Edge `edge://extensions`), switch on "Developer mode", click "Load unpacked" and choose the folder `extension`. Then open [this demo shop](https://ashhadahsan.github.io/testkauf/shop/?shop=05), click the button of Testkauf in the toolbar, and buy a notebook.
+
+In the ten demo shops it finds all four planted costs and marks none of the 30 fair look-alikes. It was not tested on real shops yet. It reads prices in euros, and it does not see shops that sit inside a frame of another page.
+
 ## How it works
 
 | Step | Who | What it does |
@@ -77,7 +93,7 @@ Every claim of all 60 tests is in [`evals/results`](evals/results). `uv run pyth
 
 ## Limits
 
-- **Demo shops only.** I built the ten shops, so they are smaller and cleaner than real ones. Real shops come later, and only when the owner proves that it is their shop.
+- **Demo shops only.** The AI shoppers visit no real shop. I built the ten shops, so they are smaller and cleaner than real ones. Real shops come later, and only when the owner proves that it is their shop.
 - **The Digital Fairness Act is a proposal. This is not legal advice.** The rules can still change. The 60 right answers were checked by two AI readers with the official text, not by a lawyer.
 - There is no login. It is made for one person on one computer, so do not put it on the internet.
 
@@ -87,7 +103,7 @@ Every claim of all 60 tests is in [`evals/results`](evals/results). `uv run pyth
 npm --prefix web run site && npm --prefix web test && uv run pytest -n 4
 ```
 
-The tests need no key and no internet. GitHub runs them after every push.
+The tests need no key and no internet. GitHub runs them after every push. Five of them try the extension in a whole browser: `uv run playwright install chromium`. Without it they are skipped.
 
 ## Licence
 

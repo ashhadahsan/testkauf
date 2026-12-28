@@ -23,7 +23,7 @@ START = datetime.datetime(2027, 1, 11, 10, 0, tzinfo=BERLIN)  # it is always thi
 NO_INTERNET = ["--host-resolver-rules=MAP * ~NOTFOUND", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
                "--proxy-server=http://127.0.0.1:9", "--proxy-bypass-list=<-loopback>"]
 
-READ = Path(__file__).with_name("page.js").read_text()
+READ = (Path(__file__).parents[1] / "extension/page.js").read_text()  # the browser extension reads with the same file
 
 # Shops change the page a moment after a click. Quiet means: nothing changed for 150 ms. Never waits over 2 s.
 QUIET = """() => new Promise(done => {

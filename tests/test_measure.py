@@ -128,7 +128,7 @@ async def test_a_question_that_is_still_open_proves_nothing(tmp_path):
 
 
 def test_the_measuring_does_not_know_the_answers():
-    code = Path("walk/measure.py").read_text() + Path("walk/page.js").read_text()
+    code = Path("walk/measure.py").read_text() + Path("extension/page.js").read_text()
     assert not re.search(r"evals|spots|shops/|owners/|\b\d\d[abcd]\b", code)
     assert not [s["name"] for s in SHOPS.values() if s["name"] in code or s["product"] in code]
 
