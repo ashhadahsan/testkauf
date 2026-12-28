@@ -135,7 +135,7 @@ function Home() {
             <a href={`./shop/?shop=${pick}`} target="_blank" rel="noreferrer">Look at this shop yourself</a>
           </div>
           <div className="price">
-            <p>One test costs $0.10 to $0.20, and it stops at ${status.limit.toFixed(2)}. You pay this to Google, because the agents use Google's AI. {status.ready ? "Your key for it is already in place." : ""}</p>
+            <p>One test costs $0.03 to $0.20, and it stops at ${status.limit.toFixed(2)}. You pay this to Google, because the agents use Google's AI. {status.ready ? "Your key for it is already in place." : ""}</p>
             <p>All tests together stop at ${status.whole.toFixed(2)}, and ${status.spent.toFixed(2)} of that is spent.</p>
             {rest < SAFE && <p className="warn">Only ${rest.toFixed(2)} is left, so a new test can stop in the middle. To raise the limit, close the app and start it again with WHOLE_LIMIT=5 in front of the command.</p>}
             {!status.ready && <p className="warn">The agents need a key. That is a kind of password for Google's AI, and you get one at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">aistudio.google.com</a>. Write GEMINI_API_KEY= and the key into the file .env, and start the app again.</p>}

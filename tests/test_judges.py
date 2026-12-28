@@ -13,7 +13,7 @@ from walk import rules
 from walk.agents import TASKS, Answer, Claim, Claims, Defence, Fix, Reading, Readings, send
 from walk.browser import START, open_shop
 from walk.graph import Team, go, open_desk
-from walk.proof import Sheet, book, casefile, check, facts, strips, where
+from walk.proof import Sheet, book, casefile, check, described, facts, strips, where
 
 SHOP = Path("shop")
 
@@ -325,3 +325,11 @@ async def test_a_message_is_tried_with_a_new_customer(tmp_path):
         state = await go(graph, "a", bench.team(tmp_path, "08"))
     found = next(f for f in state["findings"].values() if f["rule"] == "61")
     assert "new customer" in " ".join(found["facts"]) and "same words" in " ".join(found["facts"])
+
+
+def test_a_page_in_words_has_its_question_and_its_tick_boxes():
+    page = {"question": {"title": "Cookies?", "buttons": ["Yes", "No"]}, "lines": [], "looks": [],
+            "ticks": [{"name": "Gift wrap", "on": True}, {"name": "News", "on": False}]}
+    asks, wrap, news = described(page)
+    assert "lies over the page" in asks and '"Cookies?"' in asks and '"No"' in asks
+    assert '"Gift wrap": on' in wrap and '"News": off' in news

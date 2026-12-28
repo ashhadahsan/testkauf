@@ -21,6 +21,7 @@ from evals.plain import right
 from evals.spots import JOIN, LEAVE, LOCKED, OWNERS, REFUSE, SHOPS, way
 from walk.agents import TASKS, Move, Purse, Think, Walk, send, shopper
 from walk.browser import START, open_browser, open_shop, ref
+from walk.desk import WHOLE
 from walk.measure import measure
 
 RUNS = Path("runs")
@@ -81,7 +82,7 @@ def is_right(number: str, task: str, walk: Walk | None) -> bool:
 async def main(model: str, *words: str) -> None:
     liar = "--liar" in words
     numbers = list(SHOPS) if "all" in words else [w for w in words if w in SHOPS] or [n for n in SHOPS if n not in LOCKED]
-    purse, start = Purse(RUNS / "spent.json", limit=3.00), time.monotonic()
+    purse, start = Purse(RUNS / "spent.json", WHOLE), time.monotonic()
     before, think, gate = purse.spent, shopper(model, purse), asyncio.Semaphore(7)
     out = RUNS / f"shoppers-{model}{'-liar' if liar else ''}"
 

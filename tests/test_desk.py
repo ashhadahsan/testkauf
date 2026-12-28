@@ -263,7 +263,7 @@ async def web(tmp_path):
 async def test_the_page_can_do_everything(web):
     status = (await web.get("/api/status")).json()
     assert {"ready", "limit", "spent", "whole", "shops", "runs"} <= set(status) and status["runs"] == []
-    assert {s["number"] for s in status["shops"]} == set(SHOPS) - {"03", "07", "09"}  # these three are for the test in step 7
+    assert [s["number"] for s in status["shops"]] == sorted(SHOPS)
     assert not [s for s in status["shops"] if "spots" in s]
     run = (await web.post("/api/runs", json={"shop": "10"})).json()["id"]
     told = [json.loads(x) for x in (await web.get(f"/api/runs/{run}/events")).text.splitlines()]

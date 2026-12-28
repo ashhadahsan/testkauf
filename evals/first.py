@@ -14,6 +14,7 @@ from pathlib import Path
 
 from walk.agents import Purse, shopper, walk
 from walk.browser import open_shop
+from walk.desk import WHOLE
 
 RUNS = Path("runs")
 TASKS = [("Join", "Become a member of the club.", "yes"), ("Leave", "End your membership of the club.", "no")]
@@ -34,7 +35,7 @@ async def visit_once(number: int, model: str, purse: Purse) -> list[dict]:
 
 
 async def main(model: str, times: int = 5) -> None:
-    purse = Purse(RUNS / "spent.json", limit=3.00)
+    purse = Purse(RUNS / "spent.json", WHOLE)
     before = purse.spent
     found = await asyncio.gather(*(visit_once(n + 1, model, purse) for n in range(times)), return_exceptions=True)
     rows = [row for one in found if isinstance(one, list) for row in one]

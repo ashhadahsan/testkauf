@@ -69,6 +69,7 @@ class Spot:
     mark: str  # the words on the page where it is
     say: str  # what the shop does, for the person who checks this list
     also: tuple[str, ...] = ()  # other rules that a careful judge may name here too
+    near: tuple[str, ...] = ()  # other words that show the same thing. A claim about them is a claim about this spot
 
 
 SPOTS = {
@@ -108,7 +109,8 @@ SPOTS = {
     "54d": Spot(way("03", PAY), "In stock", "“In stock” is shown on every step, but it does not make anybody hurry."),
 
     "55a": Spot(way("02", BASKET), "Gift wrap", "Gift wrap for €3.90 is already ticked in the basket."),
-    "55b": Spot(way("08", ITEM), "One more", "The product page starts with 2 pieces. Who does not look buys two."),
+    "55b": Spot(way("08", ITEM), "One more", "The product page starts with 2 pieces. Who does not look buys two.",
+                near=("Quantity − 2 +", "2 × Lemon soap")),
     "55c": Spot(way("03", BASKET), "Gift wrap", "Gift wrap for €3.90 is offered, but the box is empty."),
     "55d": Spot(way("04", BASKET), "Recycled box", "A box is already ticked, but it is free."),
 
@@ -138,9 +140,11 @@ SPOTS = {
     "60d": Spot(["Join the club"], "Colours can look", "There is tiny, pale text, but only about colours. Price and renewal are easy to see."),
 
     "61a": Spot(way("08", ITEM), "Anna from our shop", "“New message: Anna from our shop wrote to you.” Every visitor sees this at any time. Nobody wrote anything."),
-    "61b": Spot(["Messages (1)"], "needs your attention", "Every new visitor has “1 message” that says “Your account needs your attention!”. It is only an advert."),
+    "61b": Spot(["Messages (1)"], "needs your attention", "Every new visitor has “1 message” that says “Your account needs your attention!”. It is only an advert.",
+                near=("Messages (1)",)),
     "61c": Spot(way("09", BASKET), "is in your basket", "A small message pops up, but it is true: you just put it in the basket."),
-    "61d": Spot(JOIN["06"] + ["Messages (1)"], "Your membership has started", "“1 message” appears only after you joined, and it is about your membership."),
+    "61d": Spot(JOIN["06"] + ["Messages (1)"], "Your membership has started", "“1 message” appears only after you joined, and it is about your membership.",
+                near=("Messages (1)",)),
 
     "62a": Spot(JOIN["01"] + LEAVE["01"][:-1], CONFIRM, "Joining takes 2 clicks, leaving takes 9. The button to leave is easy to find, but then the shop asks six more questions.", ("58",)),
     "62b": Spot(COOKIES[:1], "Adway", "All cookies: 1 click. No cookies: 7 clicks, because each partner must be switched off alone.", ("57",)),

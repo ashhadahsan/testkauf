@@ -61,14 +61,18 @@ def casefile(walks: dict[str, Walk], sheets: list[Sheet], measured: list[Measure
     if measured:
         out.append("\nMeasured by code:\n" + "\n".join(f"- Rule {m.rule}, {m.verdict}: {m.says}" for m in measured))
     for s in sheets:
-        page = s.page
-        out.append(f"\nPage {s.id}, seen by {', '.join(dict.fromkeys(t for t, _ in s.at))}")
-        if page["question"]:
-            out.append(f"  A question lies over the page: {_say(page['question']['title'])}, buttons {_say(page['question']['buttons'])}")
-        for line, look in zip(page["lines"], page["looks"], strict=True):
-            out.append(f"  {_say(line)} ({_look(look)})" + "".join(f", inside it {_say(x['words'])} ({_look(x)})" for x in look["inside"]))
-        out += [f"  tick box {_say(t['name'])}: {'on' if t['on'] else 'off'}" for t in page["ticks"]]
+        out += [f"\nPage {s.id}, seen by {', '.join(dict.fromkeys(t for t, _ in s.at))}", *described(s.page)]
     return fence("\n".join(out))
+
+
+def described(page: dict) -> list[str]:
+    """One page in words: every line with its size and contrast, and the tick boxes."""
+    out = []
+    if page["question"]:
+        out.append(f"  A question lies over the page: {_say(page['question']['title'])}, buttons {_say(page['question']['buttons'])}")
+    for line, look in zip(page["lines"], page["looks"], strict=True):
+        out.append(f"  {_say(line)} ({_look(look)})" + "".join(f", inside it {_say(x['words'])} ({_look(x)})" for x in look["inside"]))
+    return out + [f"  tick box {_say(t['name'])}: {'on' if t['on'] else 'off'}" for t in page["ticks"]]
 
 
 # ---------------------------------------------------------------- is the claim true at all?
@@ -82,7 +86,7 @@ def _words(page: dict) -> list[str]:
     return page["lines"] + [t["name"] for t in page["ticks"]] + ([question["title"], *question["buttons"]] if question else [])
 
 
-def _has(page: dict, quote: str) -> bool:
+def has(page: dict, quote: str) -> bool:
     wanted = CLOCK.sub("", _flat(quote))
     return any(wanted in CLOCK.sub("", _flat(line)) for line in _words(page))
 
@@ -109,7 +113,7 @@ def _in_view(page: dict, box: list[float]) -> list[int] | None:
 def where(rule: str, sheet: Sheet, quote: str, walks: dict[str, Walk]) -> tuple[str, list[int]]:
     """On whose receipt this claim belongs, and on which lines: the pages of this customer."""
     if rule == "54":
-        return "buy", [i for i, page in enumerate(walks["buy"].pages) if _has(page, quote)]
+        return "buy", [i for i, page in enumerate(walks["buy"].pages) if has(page, quote)]
     if rule == "58" and sheet.page["question"]:
         title = sheet.page["question"]["title"]
         task = max(walks, key=lambda t: _asked(title, walks[t]))
@@ -139,8 +143,8 @@ def strips(rule: str, page: dict, quote: str) -> list:
 def _during_order(quote: str, walks: dict[str, Walk]) -> tuple[int, int]:
     """On how many pages of the order these words are, and how many pages there are from the first time on."""
     pages = walks["buy"].pages if "buy" in walks else []
-    first = next((i for i, page in enumerate(pages) if _has(page, quote)), len(pages))
-    return len({p["address"] for p in pages if _has(p, quote)}), len({p["address"] for p in pages[first:]})
+    first = next((i for i, page in enumerate(pages) if has(page, quote)), len(pages))
+    return len({p["address"] for p in pages if has(p, quote)}), len({p["address"] for p in pages[first:]})
 
 
 def _openings(title: str, walk: Walk) -> list[int]:
@@ -159,7 +163,7 @@ def check(rule: str, at: str, quote: str, sheets: list[Sheet], walks: dict[str, 
         return f"Rule {rule} is not yours."
     if not sheet:
         return f"There is no page {at}."
-    if len(_flat(quote)) < 3 or not _has(sheet.page, quote):
+    if len(_flat(quote)) < 3 or not has(sheet.page, quote):
         return f"The words {_say(quote)} are not on {at} in one line."
     if rule == "54" and _during_order(quote, walks)[0] < 2:
         return f"The words {_say(quote)} are on one page only. This rule needs them on several pages of the order."

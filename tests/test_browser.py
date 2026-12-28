@@ -81,6 +81,21 @@ async def test_the_browser_cannot_leave_the_shop(tmp_path):
     assert knocks == []
 
 
+async def test_endless_pop_ups_do_not_stop_the_visit(tmp_path):
+    """Boxes that never end, new windows, and a question before the page may be left."""
+    evil = tmp_path / "evil"
+    evil.mkdir()
+    (evil / "index.html").write_text("""<h1>Win</h1><button onclick="document.body.append('Thank you')">Go on</button><script>
+        setInterval(() => alert('You won!'), 20); confirm('Stay?'); prompt('Your name?')
+        document.onclick = () => { for (let i = 0; i < 5; i++) window.open('/') }
+        onbeforeunload = e => e.preventDefault()</script>""")
+    async with asyncio.timeout(20), open_shop(evil, tmp_path) as visit:
+        for _ in range(3):
+            await visit.click(ref(await visit.look(), "Go on"))
+        assert (await visit.look()).count("Thank you") >= 1
+        assert visit.clicks == 3 and len(visit.page.context.pages) > 5  # the windows really opened
+
+
 async def test_a_call_cannot_leave_the_shop_either(tmp_path):
     """Video calls (WebRTC) use their own way out, past the filter for web pages."""
     knocks = []

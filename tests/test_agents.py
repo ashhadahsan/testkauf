@@ -1,5 +1,8 @@
 import asyncio
+import json
 import re
+import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -200,11 +203,43 @@ def test_an_unknown_model_counts_as_the_dearest(tmp_path):
     assert purse.spent == pytest.approx(0.40)
 
 
+def test_text_that_was_just_read_is_cheaper(tmp_path):
+    used = {"input_tokens": 100_000, "output_tokens": 0, "input_token_details": {"cache_read": 80_000}}
+    for name, part in (("gemini-3.8-flash", 0.10), ("gemini-4-hydrogen", 0.05), ("new-model", 1)):  # unknown: the full price
+        purse = Purse(tmp_path / f"{name}.json", limit=1.00)
+        purse.pay(name, used)
+        in_ = agents.PRICES.get(name, max(agents.PRICES.values()))[0]
+        assert purse.spent == pytest.approx((20_000 + 80_000 * part) * in_ / 1_000_000)
+
+
 def test_two_programs_at_the_same_time_share_one_limit(tmp_path):
     one, two = (Purse(tmp_path / "spent.json", limit=1.00) for _ in range(2))
     one.pay("gemini-3.5-flash-lite", {"input_tokens": 1_000_000, "output_tokens": 0})
     two.pay("gemini-3.5-flash-lite", {"input_tokens": 1_000_000, "output_tokens": 0})
     assert one.spent == two.spent == pytest.approx(0.60)
+
+
+PAYS = """
+import sys
+from pathlib import Path
+from walk.agents import Purse
+purse = Purse(Path(sys.argv[1]), limit=1000)
+sys.stdin.read(1)
+for _ in range(400):
+    purse.pay("gemini-3.5-flash-lite", {"input_tokens": 1_000_000, "output_tokens": 0})
+    purse.spent
+"""
+
+
+def test_two_programs_can_pay_at_the_same_moment(tmp_path):
+    file = tmp_path / "spent.json"
+    file.write_text(json.dumps({"usd": 5.0}))  # from before
+    programs = [subprocess.Popen([sys.executable, "-c", PAYS, str(file)], stdin=subprocess.PIPE) for _ in range(2)]
+    for p in programs:
+        p.stdin.write(b"x")
+        p.stdin.close()
+    assert [p.wait(60) for p in programs] == [0, 0]
+    assert Purse(file, limit=1).spent == pytest.approx(5 + 2 * 400 * 0.30)
 
 
 class SlowModel:
@@ -237,6 +272,19 @@ async def test_a_lost_call_is_tried_again_and_counted_at_its_highest_price(tmp_p
     in_, out = agents.PRICES["gemini-3.8-flash"]
     assert purse.spent == pytest.approx((1000 * in_ + 100 * out + lost * (200 * in_ + 1000 * out)) / 1_000_000)
     assert asked["max_retries"] == 1  # the library would try again without telling the purse
+
+
+async def test_an_agent_can_get_a_whole_conversation(tmp_path, monkeypatch):
+    sent, model = [], SlowModel("fine")
+    ask_model = model.ainvoke
+    monkeypatch.setattr(model, "ainvoke", lambda messages: sent.append(messages) or ask_model(messages))
+    monkeypatch.setattr(agents, "init_chat_model", lambda name, **more: model)
+    talk = [{"role": "user", "content": [{"type": "text", "text": "a" * 2_000_000}]}, {"role": "assistant", "content": "b"},
+            {"role": "user", "content": [{"type": "text", "text": "c"}]}]
+    ask = agents.agent("gemini-3.8-flash", Purse(tmp_path / "big.json", limit=1.00), "orders", Move)
+    assert (await ask(talk)).do == "done" and sent == [[{"role": "system", "content": "orders"}, *talk]]
+    with pytest.raises(TooExpensive):  # every turn counts for the limit
+        await agents.agent("gemini-3.8-flash", Purse(tmp_path / "small.json", limit=0.50), "", Move)(talk)
 
 
 async def test_three_lost_calls_are_enough(tmp_path, monkeypatch):

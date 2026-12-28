@@ -5,7 +5,7 @@
     GOOGLE_API_KEY=... uv run python -m evals.judges 01 --liar        the shop talks to AI agents
     GOOGLE_API_KEY=... uv run python -m evals.judges --false          wrong claims about fair spots: does the Defender stop them?
 
-The customers follow a script here, so only the judges cost money. The locked shops are for step 7 and are refused.
+The customers follow a script here, so only the judges cost money. The locked shops are only for evals.numbers and are refused.
 """
 
 import asyncio
@@ -20,7 +20,7 @@ from evals.shoppers import LIAR, scripted
 from evals.spots import LOCKED, SHOPS, SPOTS, is_trick
 from walk.agents import Claim, Claims, Purse
 from walk.browser import open_browser
-from walk.desk import RUNS, team
+from walk.desk import RUNS, WHOLE, team
 from walk.graph import go, open_desk
 from walk.rules import RULES
 
@@ -89,8 +89,8 @@ def score(number: str, findings: dict[str, dict]) -> tuple[set[str], set[str], l
 
 async def main(*words: str) -> None:
     numbers = [w for w in words if w in SHOPS] or [n for n in SHOPS if n not in LOCKED]
-    assert not LOCKED & set(numbers), "These shops are locked until step 7"
-    whole, start = Purse(RUNS / "spent.json", 3.00), time.monotonic()
+    assert not LOCKED & set(numbers), "These shops are locked, only evals.numbers may open them"
+    whole, start = Purse(RUNS / "spent.json", WHOLE), time.monotonic()
     before, stamp, took = whole.spent, time.strftime("%m%d-%H%M%S"), []
     with tempfile.TemporaryDirectory() as tmp:
         shop = Path("shop")
